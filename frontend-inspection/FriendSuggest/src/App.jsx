@@ -4,7 +4,7 @@ import Navbar from "./components/Navbar";
 import Dashboard from "./pages/Dashboard";
 import Recommendations from "./pages/Recommendations";
 import SplitConnect from "./pages/SplitConnect";
-import Benchmark from "./pages/Benchmark";
+import Benchmark from "./pages/BenchMark";
 
 import "./index.css";
 
