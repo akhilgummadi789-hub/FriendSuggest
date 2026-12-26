@@ -1,42 +1,13 @@
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL =
+  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 const profiles = {
-  1: {
-    name: "Srisha",
-    hostel: "Block A",
-    cartValue: 250,
-    threshold: 500,
-    activeCart: false,
-  },
-  2: {
-    name: "Ananya",
-    hostel: "Block A",
-    cartValue: 180,
-    threshold: 500,
-    activeCart: false,
-  },
-  3: {
-    name: "Priya",
-    hostel: "Block B",
-    cartValue: 300,
-    threshold: 500,
-    activeCart: false,
-  },
-  4: {
-    name: "Meghana",
-    hostel: "Block A",
-    cartValue: 150,
-    threshold: 500,
-    activeCart: true,
-  },
-  5: {
-    name: "Divya",
-    hostel: "Block B",
-    cartValue: 220,
-    threshold: 500,
-    activeCart: true,
-  },
+  1: { name: "Srisha", hostel: "Block A", cartValue: 250, threshold: 500, activeCart: false },
+  2: { name: "Ananya", hostel: "Block A", cartValue: 180, threshold: 500, activeCart: false },
+  3: { name: "Priya", hostel: "Block B", cartValue: 300, threshold: 500, activeCart: false },
+  4: { name: "Meghana", hostel: "Block A", cartValue: 150, threshold: 500, activeCart: true },
+  5: { name: "Divya", hostel: "Block B", cartValue: 220, threshold: 500, activeCart: true },
 };
 
 function getProfile(id) {
@@ -70,6 +41,7 @@ export async function getRecommendations(userId) {
   const data = await apiRequest(`/recommendations/${userId}`);
 
   return data.recommendations.map((recommendation) => ({
+    id: recommendation.user_id,
     ...getProfile(recommendation.user_id),
     mutualCount: recommendation.mutual_count,
     mutualFriends: recommendation.mutual_friends.map(
@@ -85,9 +57,7 @@ export async function completeCoOrder(userId, selectedUserIds) {
   for (const selectedUserId of selectedUserIds) {
     const result = await apiRequest("/coorders/complete", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         user_a: userId,
         user_b: selectedUserId,
@@ -95,14 +65,18 @@ export async function completeCoOrder(userId, selectedUserIds) {
       }),
     });
 
+    if (
+      !result ||
+      !result.message ||
+      !result.message.toLowerCase().includes("friend")
+    ) {
+      throw new Error(`Friendship with user ${selectedUserId} was not confirmed.`);
+    }
+
     results.push(result);
   }
 
-  return {
-    success: true,
-    message: "Co-order simulation completed.",
-    results,
-  };
+  return { success: true, message: "Co-order simulation completed.", results };
 }
 
 export async function getBenchmark() {
