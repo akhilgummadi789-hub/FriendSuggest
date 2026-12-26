@@ -1,0 +1,26 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+
+# Environment variables
+.env
+.env.*
+
+# IDE and OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Archives and backups
+*.zip
+frontend-inspection/FriendSuggest-backup/
+
+# Python test cache
+.coverage
