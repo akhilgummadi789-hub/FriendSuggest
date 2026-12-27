@@ -2,17 +2,18 @@ import json
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
 from app.optimized import recommend_optimized
 from app.recommendations import get_mutual_friends
 from database import initialize_database, load_graph, save_coorder
+from app.auth import require_auth
+from app.accounts import create_or_get_account, get_account
 
 
 class CoOrderRequest(BaseModel):
-    user_id: int = Field(gt=0)
     participant_ids: list[int] = Field(min_length=1, max_length=20)
     order_id: str = Field(min_length=8, max_length=80)
 
@@ -58,11 +59,36 @@ def home():
     return {"message": "FriendSuggest API is running", "version": app.version}
 
 
-@app.get("/recommendations/{user_id}")
-def get_recommendations(user_id: int):
-    if user_id not in social.graph:
-        raise HTTPException(status_code=404, detail="User not found")
+class ProfileBootstrapRequest(BaseModel):
+    display_name: str = Field(min_length=1, max_length=60)
+    invitation_code: str = Field(min_length=8, max_length=100)
 
+
+def current_account(claims: dict = Depends(require_auth)):
+    account = get_account(claims["sub"])
+    if not account:
+        raise HTTPException(status_code=403, detail="Complete your invited campus profile first")
+    return account
+
+
+@app.get("/me")
+def get_me(account: dict = Depends(current_account)):
+    return account
+
+
+@app.post("/me/profile")
+def bootstrap_profile(request: ProfileBootstrapRequest, claims: dict = Depends(require_auth)):
+    try:
+        account = create_or_get_account(claims["sub"], request.display_name, request.invitation_code)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    social.add_user(account["user_id"])
+    return account
+
+
+@app.get("/recommendations/me")
+def get_my_recommendations(account: dict = Depends(current_account)):
+    user_id = account["user_id"]
     results = recommend_optimized(social, user_id)
     recommendations = []
     for candidate, mutual_count in results:
@@ -72,45 +98,40 @@ def get_recommendations(user_id: int):
             "mutual_count": mutual_count,
             "mutual_friends": mutual_friends
         })
-
     return {"user_id": user_id, "recommendations": recommendations}
 
 
 @app.get("/users")
-def get_users():
+def get_users(account: dict = Depends(current_account)):
     return {"users": sorted(social.graph.keys())}
 
 
-@app.get("/users/{user_id}/friends")
-def get_user_friends(user_id: int):
-    if user_id not in social.graph:
-        raise HTTPException(status_code=404, detail="User not found")
+@app.get("/users/me/friends")
+def get_my_friends(account: dict = Depends(current_account)):
+    user_id = account["user_id"]
     return {"user_id": user_id, "friends": sorted(social.get_friends(user_id))}
 
 
 @app.post("/coorders/complete")
-def complete_coorder(request: CoOrderRequest):
-    participants = [request.user_id, *request.participant_ids]
+def complete_coorder(request: CoOrderRequest, account: dict = Depends(current_account)):
+    actor_id = account["user_id"]
+    participants = [actor_id, *request.participant_ids]
     if len(participants) != len(set(participants)):
         raise HTTPException(status_code=400, detail="The current user cannot also appear in participant_ids")
-
     missing = sorted(set(participants) - social.graph.keys())
     if missing:
         raise HTTPException(status_code=404, detail={"message": "One or more users do not exist", "user_ids": missing})
-
     try:
         created = save_coorder(request.order_id, participants)
     except ValueError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
-
     if created:
         for participant_id in request.participant_ids:
-            social.add_friendship(request.user_id, participant_id)
-
+            social.add_friendship(actor_id, participant_id)
     return {
         "message": "Co-order completed and friendships created" if created else "Co-order already processed",
         "order_id": request.order_id,
-        "user_id": request.user_id,
+        "user_id": actor_id,
         "participant_ids": request.participant_ids,
         "already_processed": not created,
     }
