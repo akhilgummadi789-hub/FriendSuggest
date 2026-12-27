@@ -126,6 +126,7 @@ def get_my_recommendations(account: dict = Depends(current_account)):
             "recommendation_type": "mutual_friends",
         })
     if not recommendations:
+        direct_friends = social.get_friends(user_id)
         recommendations = [
             {
                 "user_id": student["user_id"],
@@ -135,6 +136,7 @@ def get_my_recommendations(account: dict = Depends(current_account)):
                 "recommendation_type": "new_student",
             }
             for student in registered
+            if student["user_id"] not in direct_friends
         ]
     return {"user_id": user_id, "recommendations": recommendations}
 
