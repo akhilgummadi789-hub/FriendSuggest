@@ -26,10 +26,16 @@ export default function AuthGate({ children }) {
       return;
     }
 
-    const tokenResult = await authClient.token();
-    if (tokenResult?.error) throw tokenResult.error;
-    const token = tokenResult?.data?.token;
-    if (!token) throw new Error("Could not obtain an API access token.");
+    // Managed Neon Auth exposes the API JWT on the authenticated session.
+    // Prefer it over a second cross-origin /token request, which can fail
+    // when the browser does not send the auth cookie on that request.
+    let token = current.session?.token;
+    if (!token) {
+      const tokenResult = await authClient.token();
+      if (tokenResult?.error) throw tokenResult.error;
+      token = tokenResult?.data?.token;
+    }
+    if (!token) throw new Error("Your session is active, but no API token was returned. Please sign in again.");
     setAccessToken(token);
 
     try {
@@ -60,10 +66,15 @@ export default function AuthGate({ children }) {
           return;
         }
 
-        const tokenResult = await authClient.token();
-        if (tokenResult?.error) throw tokenResult.error;
-        const token = tokenResult?.data?.token;
-        if (!token) throw new Error("Could not obtain an API access token.");
+        // Read the JWT from the session first; avoid a separate cross-origin
+        // token request unless this SDK response does not include one.
+        let token = current.session?.token;
+        if (!token) {
+          const tokenResult = await authClient.token();
+          if (tokenResult?.error) throw tokenResult.error;
+          token = tokenResult?.data?.token;
+        }
+        if (!token) throw new Error("Your session is active, but no API token was returned. Please sign in again.");
         if (!active) return;
         setAccessToken(token);
 
