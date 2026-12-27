@@ -1,6 +1,7 @@
 """Neon Managed Auth JWT verification for protected API routes."""
 import os
 from functools import lru_cache
+from urllib.parse import urlparse
 
 import jwt
 from fastapi import Header, HTTPException
@@ -8,6 +9,13 @@ from jwt import PyJWKClient, PyJWTError
 
 AUTH_BASE_URL = os.getenv("NEON_AUTH_BASE_URL", "").rstrip("/")
 JWKS_URL = os.getenv("NEON_AUTH_JWKS_URL", "").strip()
+
+
+def _auth_origin() -> str:
+    parsed = urlparse(AUTH_BASE_URL)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise RuntimeError("NEON_AUTH_BASE_URL must be a valid HTTPS URL")
+    return f"{parsed.scheme}://{parsed.netloc}"
 
 
 @lru_cache(maxsize=1)
@@ -26,17 +34,19 @@ def require_auth(authorization: str | None = Header(default=None)) -> dict:
     if not token:
         raise HTTPException(status_code=401, detail="Authentication required")
 
-    if not AUTH_BASE_URL:
+    if not AUTH_BASE_URL or not JWKS_URL:
         raise HTTPException(status_code=503, detail="Authentication is not configured")
 
     try:
+        origin = _auth_origin()
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
         claims = jwt.decode(
             token,
             signing_key.key,
             algorithms=["EdDSA"],
-            issuer=AUTH_BASE_URL,
-            options={"require": ["exp", "iss", "sub"], "verify_aud": False},
+            issuer=origin,
+            audience=origin,
+            options={"require": ["exp", "iss", "sub", "aud"]},
         )
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="Authentication is not configured") from error
