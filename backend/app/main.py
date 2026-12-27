@@ -49,6 +49,8 @@ app.add_middleware(
         "https://friend-suggest-psi.vercel.app",
         "https://friend-suggest-git-feat-neon-auth-foundation-avengers-bac1.vercel.app",
     ],
+    # Vercel generates a unique hostname for each preview deployment.
+    allow_origin_regex=r"https://friend-suggest-[a-z0-9-]+-avengers-bac1\\.vercel\\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
