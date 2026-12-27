@@ -46,19 +46,19 @@ function Dashboard() {
         <div className="dashboard-card">
           <h3>Current Cart Value</h3>
           <h2>₹{user.cartValue}</h2>
-          <p>Your current shopping cart</p>
+          <p>Illustrative grocery and daily-essentials basket</p>
         </div>
 
         <div className="dashboard-card">
           <h3>Free Delivery Threshold</h3>
           <h2>₹{user.threshold}</h2>
-          <p>Minimum order value</p>
+          <p>Example free-delivery minimum for this demo</p>
         </div>
 
       </div>
 
       <div className="delivery-card">
-        <h2>Free Delivery Progress</h2>
+        <h2>Cart Progress</h2>
 
         <div className="progress-info">
           <span>Current: ₹{user.cartValue}</span>
@@ -80,7 +80,7 @@ function Dashboard() {
         <h3>
           {remaining === 0
             ? "You reached the free delivery threshold!"
-            : `Add ₹${remaining} more to get free delivery`}
+            : `Your cart is ₹${remaining} short of the example ₹${user.threshold} minimum. Combine with a campus friend to reach it.`}
         </h3>
 
       </div>
