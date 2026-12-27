@@ -27,21 +27,21 @@ function getProfile(id) {
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  // Reuse the API JWT obtained by AuthGate. Never use the opaque
-  // Better Auth session token as a Bearer token.
-  if (!accessToken) {
-    const tokenResult = await authClient.token();
-    if (tokenResult?.error) throw tokenResult.error;
-    accessToken = tokenResult?.data?.token || null;
+  // Fetch a current Managed Auth JWT for every API request. These JWTs
+  // expire after 15 minutes; do not retain a potentially stale bearer token.
+  const tokenResult = await authClient.token();
+  if (tokenResult?.error) throw tokenResult.error;
+  const token = tokenResult?.data?.token;
+  if (!token) {
+    setAccessToken(null);
+    throw new Error("Neon Auth did not return an API JWT. Please sign in again.");
   }
-  if (!accessToken) {
-    throw new Error("Your session is active, but Neon Auth did not return an API JWT. Please sign in again.");
-  }
+  setAccessToken(token);
 
   let response;
   try {
     const headers = new Headers(options.headers || {});
-    if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+    headers.set("Authorization", `Bearer ${token}`);
     response = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
   } catch {
     throw new Error("Unable to reach FriendSuggest. Check your connection and try again.");
