@@ -1,7 +1,6 @@
 """Neon Managed Auth JWT verification for protected API routes."""
 import os
 from functools import lru_cache
-from urllib.parse import urlparse
 
 import jwt
 from fastapi import Header, HTTPException
@@ -9,13 +8,6 @@ from jwt import PyJWKClient, PyJWTError
 
 AUTH_BASE_URL = os.getenv("NEON_AUTH_BASE_URL", "").rstrip("/")
 JWKS_URL = os.getenv("NEON_AUTH_JWKS_URL", "").strip()
-
-
-def _auth_origin() -> str:
-    parsed = urlparse(AUTH_BASE_URL)
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise RuntimeError("NEON_AUTH_BASE_URL must be a valid HTTPS URL")
-    return f"{parsed.scheme}://{parsed.netloc}"
 
 
 @lru_cache(maxsize=1)
@@ -38,7 +30,8 @@ def require_auth(authorization: str | None = Header(default=None)) -> dict:
         raise HTTPException(status_code=503, detail="Authentication is not configured")
 
     try:
-        origin = _auth_origin()
+        if not AUTH_BASE_URL.startswith("https://"):
+            raise RuntimeError("NEON_AUTH_BASE_URL must be a valid HTTPS URL")
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
         # Neon Managed Better Auth documents issuer + JWKS verification.
         # Do not assume aud equals the auth origin: Neon tokens need not use
@@ -47,7 +40,9 @@ def require_auth(authorization: str | None = Header(default=None)) -> dict:
             token,
             signing_key.key,
             algorithms=["EdDSA"],
-            issuer=origin,
+            # Neon Managed Auth issuer is the complete branch Auth URL,
+            # including its database/auth path (not just the hostname).
+            issuer=AUTH_BASE_URL,
             options={"require": ["exp", "iss", "sub"]},
         )
     except RuntimeError as error:
