@@ -21,6 +21,7 @@ def recommend_optimized(social_graph, target_user, stats=None):
                 continue
 
             recommendations[candidate] = recommendations.get(candidate, 0) + 1
+            queue.append((candidate, depth + 1))
 
     ranked = sorted(
         recommendations.items(),
