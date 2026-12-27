@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getUsers } from "../services/api";
+import { getMe } from "../services/api";
 
 function Dashboard() {
   const [user, setUser] = useState(null);
@@ -7,8 +7,8 @@ function Dashboard() {
 
   useEffect(() => {
     let active = true;
-    getUsers()
-      .then((users) => { if (active) setUser(users.find((item) => item.id === 1) || null); })
+    getMe()
+      .then((currentUser) => { if (active) setUser(currentUser); })
       .catch((err) => { if (active) setError(err.message); });
     return () => { active = false; };
   }, []);
