@@ -18,7 +18,7 @@ function AuthenticatedApp({ profile, signOut }) {
       <Navbar activePage={activePage} setActivePage={setActivePage} />
       <main className="main-content">
         <header className="topbar">
-          <div><h2>{activePage}</h2><p>Campus commerce, made social. Signed in as {profile.display_name || profile.name || "student"}.</p></div>
+          <div><h2>{activePage}</h2><p>Campus commerce, made social. Signed in as {profile?.display_name?.trim?.() || profile?.name?.trim?.() || profile?.user?.name?.trim?.() || "student"}.</p></div>
           <div className="topbar-actions">
             <button className="theme-toggle" onClick={() => setDarkMode(!darkMode)}>{darkMode ? "☀ Light Mode" : "☾ Dark Mode"}</button>
             <button className="theme-toggle" onClick={signOut}>Sign out</button>
