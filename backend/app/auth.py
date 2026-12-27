@@ -40,13 +40,15 @@ def require_auth(authorization: str | None = Header(default=None)) -> dict:
     try:
         origin = _auth_origin()
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
+        # Neon Managed Better Auth documents issuer + JWKS verification.
+        # Do not assume aud equals the auth origin: Neon tokens need not use
+        # that value as their audience.
         claims = jwt.decode(
             token,
             signing_key.key,
             algorithms=["EdDSA"],
             issuer=origin,
-            audience=origin,
-            options={"require": ["exp", "iss", "sub", "aud"]},
+            options={"require": ["exp", "iss", "sub"]},
         )
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="Authentication is not configured") from error
