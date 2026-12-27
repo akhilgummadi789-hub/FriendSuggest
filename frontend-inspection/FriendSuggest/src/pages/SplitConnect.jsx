@@ -78,7 +78,7 @@ function SplitConnect({
       <div className="page-header">
         <div>
           <h1>Split & Connect</h1>
-          <p>Bring your friends together and complete an order.</p>
+          <p>Pool your baskets to reach the example store minimum together.</p>
         </div>
       </div>
 

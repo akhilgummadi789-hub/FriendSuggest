@@ -43,7 +43,7 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
       <div className="page-header">
         <div>
           <h1>Friend Recommendations</h1>
-          <p>Find friends to combine your shopping carts.</p>
+          <p>Find campus friends to combine grocery and daily-essentials orders.</p>
         </div>
       </div>
 
@@ -84,6 +84,8 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
 
                 <p>
                   Cart Value: ₹{user.cartValue}
+                </p>
+                <p>₹{Math.max(0, user.threshold - user.cartValue)} short of the ₹{user.threshold} minimum
                 </p>
 
                 <span
