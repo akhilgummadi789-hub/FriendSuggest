@@ -38,7 +38,7 @@ def generate_graph(num_users, num_edges, seed=42):
     for user_id in range(1, num_users + 1):
         social.add_user(user_id)
 
-    community_count = min(50, max(1, num_users // 1000))
+    community_count = min(50, max(5, num_users // 1000))
     community_count = min(community_count, max(1, num_users // 2))
     base_size, remainder = divmod(num_users, community_count)
     communities = []
