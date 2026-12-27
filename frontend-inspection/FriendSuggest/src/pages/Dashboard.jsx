@@ -52,7 +52,7 @@ function Dashboard() {
         <div className="dashboard-card">
           <h3>Free Delivery Threshold</h3>
           <h2>₹{user.threshold}</h2>
-          <p>Example free-delivery minimum for this demo</p>
+          <p>Illustrative ₹199 minimum; actual fees vary by platform and location</p>
         </div>
 
       </div>
