@@ -26,11 +26,14 @@ export default function AuthGate({ children }) {
       return;
     }
 
-    // getSession().data.session.token is the opaque Better Auth session token,
-    // not the API JWT. Always obtain the bearer JWT from Neon Auth token().
-    const tokenResult = await authClient.token();
+    // Neon Auth exposes the API JWT on the session in some SDK versions,
+    // and through token() in newer versions. Prefer token() and fall back
+    // to the documented session JWT for cross-origin React clients.
+    const tokenResult = typeof authClient.token === "function"
+      ? await authClient.token()
+      : null;
     if (tokenResult?.error) throw tokenResult.error;
-    const token = tokenResult?.data?.token;
+    const token = tokenResult?.data?.token || current.session?.token;
     if (!token) throw new Error("Your session is active, but Neon Auth did not return an API JWT. Please sign in again.");
     setAccessToken(token);
 
@@ -62,11 +65,14 @@ export default function AuthGate({ children }) {
           return;
         }
 
-        // getSession().data.session.token is an opaque session token, not
-        // the API JWT. Obtain the bearer JWT from Neon Auth token().
-        const tokenResult = await authClient.token();
+        // Neon Auth exposes the API JWT on the session in some SDK versions,
+        // and through token() in newer versions. Prefer token() and fall back
+        // to the documented session JWT for cross-origin React clients.
+        const tokenResult = typeof authClient.token === "function"
+          ? await authClient.token()
+          : null;
         if (tokenResult?.error) throw tokenResult.error;
-        const token = tokenResult?.data?.token;
+        const token = tokenResult?.data?.token || current.session?.token;
         if (!token) throw new Error("Your session is active, but Neon Auth did not return an API JWT. Please sign in again.");
         if (!active) return;
         setAccessToken(token);
