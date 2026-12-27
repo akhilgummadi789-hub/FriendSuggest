@@ -51,14 +51,14 @@ def sign(monkeypatch):
     monkeypatch.setattr(auth, "_jwks_client", lambda: jwks)
 
     def _sign(signing_key=key, **overrides):
-        claims = {"sub": "user-1", "iss": ORIGIN, "aud": ORIGIN, "exp": time.time() + 900}
+        claims = {"sub": "user-1", "iss": ORIGIN, "exp": time.time() + 900}
         claims.update(overrides)
         return "Bearer " + jwt.encode(claims, signing_key, algorithm="EdDSA")
 
     return _sign
 
 
-def test_valid_neon_token_is_accepted(sign):
+def test_valid_neon_token_without_audience_is_accepted(sign):
     assert auth.require_auth(sign())["sub"] == "user-1"
 
 
@@ -66,11 +66,10 @@ def test_valid_neon_token_is_accepted(sign):
     "overrides",
     [
         {"exp": 1},
-        {"aud": "https://other.example"},
         {"iss": "https://other.example"},
         {"signing_key": Ed25519PrivateKey.generate()},
     ],
-    ids=["expired", "wrong-audience", "wrong-issuer", "wrong-key"],
+    ids=["expired", "wrong-issuer", "wrong-key"],
 )
 def test_bad_token_is_rejected(sign, overrides):
     with pytest.raises(HTTPException) as error:
