@@ -82,3 +82,15 @@ def get_account(auth_subject: str):
     if not row:
         return None
     return {"user_id": row[0], "display_name": row[1]}
+
+
+def get_registered_students(exclude_user_id: int):
+    """Return real app profiles only; seeded graph demo nodes are not students."""
+    is_postgres = bool(__import__("os").getenv("DATABASE_URL"))
+    placeholder = "%s" if is_postgres else "?"
+    with _connect() as connection:
+        rows = connection.execute(
+            f"SELECT user_id, display_name FROM app_accounts WHERE user_id <> {placeholder} ORDER BY created_at DESC",
+            (exclude_user_id,),
+        ).fetchall()
+    return [{"user_id": row[0], "display_name": row[1]} for row in rows]
