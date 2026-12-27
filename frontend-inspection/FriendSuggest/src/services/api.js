@@ -27,20 +27,15 @@ function getProfile(id) {
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  // The Neon Auth session includes its short-lived API JWT. Prefer that
-  // cookie-backed session token; fall back to token() for SDK versions that
-  // do not expose it on the session object.
-  try {
-    const sessionResult = await authClient.getSession();
-    if (sessionResult?.error) throw sessionResult.error;
-    accessToken = sessionResult?.data?.session?.token || null;
-    if (!accessToken) {
-      const tokenResult = await authClient.token();
-      if (tokenResult?.error) throw tokenResult.error;
-      accessToken = tokenResult?.data?.token || null;
-    }
-  } catch {
-    accessToken = null;
+  // Reuse the API JWT obtained by AuthGate. Never use the opaque
+  // Better Auth session token as a Bearer token.
+  if (!accessToken) {
+    const tokenResult = await authClient.token();
+    if (tokenResult?.error) throw tokenResult.error;
+    accessToken = tokenResult?.data?.token || null;
+  }
+  if (!accessToken) {
+    throw new Error("Your session is active, but Neon Auth did not return an API JWT. Please sign in again.");
   }
 
   let response;
