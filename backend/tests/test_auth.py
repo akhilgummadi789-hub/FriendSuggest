@@ -79,3 +79,13 @@ def test_bad_token_is_rejected(sign, overrides):
     with pytest.raises(HTTPException) as error:
         auth.require_auth(sign(**overrides))
     assert error.value.status_code == 401
+
+
+def test_rejection_log_gives_reason_without_token_or_user(sign, caplog):
+    header = sign(iss="https://other.example", email="person@example.com")
+    with pytest.raises(HTTPException):
+        auth.require_auth(header)
+    assert "InvalidIssuerError" in caplog.text
+    assert "https://other.example" in caplog.text
+    assert header.split()[1] not in caplog.text
+    assert "person@example.com" not in caplog.text
