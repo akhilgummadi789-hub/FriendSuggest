@@ -132,7 +132,7 @@ npm run dev
 
 ## Demo and deployment
 
-- **Preview frontend:** https://friend-suggest-9wlwb199k-avengers-bac1.vercel.app/
+- **Preview frontend:** https://vercel.com/avengers-bac1/friend-suggest
 - **Test API:** https://friendsuggest-auth-test.onrender.com/
 - **API docs:** https://friendsuggest-auth-test.onrender.com/docs
 - **Pull request:** https://github.com/akhilgummadi789-hub/FriendSuggest/pull/6
