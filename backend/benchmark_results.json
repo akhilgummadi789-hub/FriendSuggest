@@ -15,7 +15,9 @@
         "optimized_avg_unique_candidates": 33.95,
         "naive_avg_peak_memory_kb": 2.228875,
         "optimized_avg_peak_memory_kb": 2.020015625,
-        "results_match": true
+        "results_match": true,
+        "graph_model": "legacy_uniform_random",
+        "valid_for_current_generator": false
     },
     {
         "users": 10000,
@@ -33,7 +35,9 @@
         "optimized_avg_unique_candidates": 35.4,
         "naive_avg_peak_memory_kb": 2.229546875,
         "optimized_avg_peak_memory_kb": 2.02084375,
-        "results_match": true
+        "results_match": true,
+        "graph_model": "legacy_uniform_random",
+        "valid_for_current_generator": false
     },
     {
         "users": 50000,
@@ -51,7 +55,9 @@
         "optimized_avg_unique_candidates": 65.67,
         "naive_avg_peak_memory_kb": 4.023546875,
         "optimized_avg_peak_memory_kb": 3.826328125,
-        "results_match": true
+        "results_match": true,
+        "graph_model": "legacy_uniform_random",
+        "valid_for_current_generator": false
     },
     {
         "users": 100000,
@@ -69,7 +75,9 @@
         "optimized_avg_unique_candidates": 97.6,
         "naive_avg_peak_memory_kb": 5.971984375,
         "optimized_avg_peak_memory_kb": 5.792328125,
-        "results_match": true
+        "results_match": true,
+        "graph_model": "legacy_uniform_random",
+        "valid_for_current_generator": false
     },
     {
         "users": 500000,
@@ -87,6 +95,8 @@
         "optimized_avg_unique_candidates": 61.64,
         "naive_avg_peak_memory_kb": 3.5805,
         "optimized_avg_peak_memory_kb": 3.366328125,
-        "results_match": true
+        "results_match": true,
+        "graph_model": "legacy_uniform_random",
+        "valid_for_current_generator": false
     }
 ]
