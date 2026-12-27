@@ -24,8 +24,7 @@ export default function AuthGate({ children }) {
       setStage("auth");
       return;
     }
-    const tokenResult = await authClient.token();
-    const token = tokenResult?.data?.token;
+    const token = current.session?.token;
     if (!token) throw new Error("Could not obtain an API access token.");
     setAccessToken(token);
     try {
