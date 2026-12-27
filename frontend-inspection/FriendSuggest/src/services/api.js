@@ -27,11 +27,12 @@ function getProfile(id) {
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  // Neon access JWTs expire after 15 minutes; refresh from the session before
-  // each API call instead of reusing a potentially expired in-memory token.
+  // Neon Managed Auth exposes the API JWT through token(), not getSession().
+  // Fetch it for each request because access tokens are short-lived.
   try {
-    const sessionResult = await authClient.getSession();
-    accessToken = sessionResult?.data?.session?.token || null;
+    const tokenResult = await authClient.token();
+    if (tokenResult?.error) throw tokenResult.error;
+    accessToken = tokenResult?.data?.token || null;
   } catch {
     accessToken = null;
   }
@@ -108,4 +109,3 @@ export async function getBenchmark() {
   const data = await apiRequest("/benchmark");
   return data.datasets;
 }
-
