@@ -37,12 +37,56 @@ export default function AuthGate({ children }) {
     }
   }
 
-  useEffect(() => {
-    refreshSession().catch((err) => {
+ useEffect(() => {
+  let active = true;
+
+  async function initializeSession() {
+    try {
+      const result = await authClient.getSession();
+      if (!active) return;
+
+      const current = result?.data?.session ? result.data : null;
+      setSession(current);
+
+      if (!current) {
+        setAccessToken(null);
+        setStage("auth");
+        return;
+      }
+
+      const token = current.session?.token;
+      if (!token) {
+        throw new Error("Could not obtain an API access token.");
+      }
+
+      setAccessToken(token);
+
+      try {
+        const me = await apiRequest("/me");
+        if (!active) return;
+        setProfile(me);
+        setStage("ready");
+      } catch (err) {
+        if (!active) return;
+        if (err.status === 403) {
+          setStage("profile");
+        } else {
+          throw err;
+        }
+      }
+    } catch (err) {
+      if (!active) return;
       setError(err.message || "Unable to restore your session.");
       setStage("auth");
-    });
-  }, []);
+    }
+  }
+
+  initializeSession();
+
+  return () => {
+    active = false;
+  };
+}, []);
 
   async function submitAuth(event) {
     event.preventDefault();

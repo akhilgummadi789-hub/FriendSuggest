@@ -26,7 +26,7 @@ function getProfile(id) {
   };
 }
 
-async function apiRequest(endpoint, options = {}) {
+export async function apiRequest(endpoint, options = {}) {
   // Neon access JWTs expire after 15 minutes; refresh from the session before
   // each API call instead of reusing a potentially expired in-memory token.
   try {
@@ -108,3 +108,4 @@ export async function getBenchmark() {
   const data = await apiRequest("/benchmark");
   return data.datasets;
 }
+

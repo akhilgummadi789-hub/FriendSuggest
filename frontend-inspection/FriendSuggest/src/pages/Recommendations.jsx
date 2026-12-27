@@ -7,15 +7,30 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    getRecommendations()
-      .then((data) => { if (active) setUsers(data); })
-      .catch((err) => { if (active) setError(err.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [refreshKey]);
+  let active = true;
+
+  getRecommendations()
+    .then((data) => {
+      if (active) {
+        setUsers(data);
+        setError("");
+      }
+    })
+    .catch((err) => {
+      if (active) {
+        setError(err.message);
+      }
+    })
+    .finally(() => {
+      if (active) {
+        setLoading(false);
+      }
+    });
+
+  return () => {
+    active = false;
+  };
+}, [refreshKey]);
 
   function handleJoin(user) {
     setSelectedUsers((previous) => previous.some((item) => item.id === user.id)
