@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: friendsuggest-benchmarks-${{ github.ref }}
+  group: friendsuggest-benchmarks-v2-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
