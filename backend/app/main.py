@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
 from app.optimized import recommend_optimized
+from app.demo import build_demo_graph
 from app.recommendations import get_mutual_friends
 from database import initialize_database, load_graph, save_coorder
 from app.auth import require_auth
@@ -58,6 +59,7 @@ app.add_middleware(
 
 initialize_database()
 social = load_graph()
+demo_social = build_demo_graph()
 
 
 @app.get("/")
@@ -106,15 +108,15 @@ def bootstrap_profile(request: ProfileBootstrapRequest, claims: dict = Depends(r
 @app.get("/demo/users")
 def get_demo_users():
     """Public synthetic/demo graph IDs for the assignment walkthrough."""
-    return {"users": sorted(social.graph.keys())}
+    return {"users": sorted(demo_social.graph.keys())}
 
 
 @app.get("/demo/recommendations/{user_id}")
 def get_demo_recommendations(user_id: int):
     """Run the real two-hop recommender against a demo graph user."""
-    if user_id not in social.graph:
+    if user_id not in demo_social.graph:
         raise HTTPException(status_code=404, detail="Demo user not found")
-    results = recommend_optimized(social, user_id)
+    results = recommend_optimized(demo_social, user_id)
     return {
         "user_id": user_id,
         "algorithm": "two-hop BFS + mutual-friend count",
