@@ -1,0 +1,57 @@
+name: FriendSuggest full-scale benchmarks
+
+on:
+  push:
+    branches:
+      - feat/neon-auth-foundation
+    paths:
+      - "backend/app/benchmark.py"
+      - "backend/run_all_benchmarks.py"
+      - "backend/app/naive.py"
+      - "backend/app/optimized.py"
+      - ".github/workflows/benchmarks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: friendsuggest-benchmarks-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  benchmark:
+    name: Five assignment-scale datasets
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run benchmark suite
+        working-directory: backend
+        run: python run_all_benchmarks.py
+      - name: Commit fresh benchmark results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backend/benchmark_results.json
+          if git diff --cached --quiet; then
+            echo "Benchmark results are unchanged."
+          else
+            git commit -m "Add fresh assignment-scale benchmark results"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: friendsuggest-benchmark-results
+          path: backend/benchmark_results.json
+          retention-days: 30
