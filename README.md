@@ -137,7 +137,7 @@ npm run dev
 - **API docs:** https://friendsuggest-auth-test.onrender.com/docs
 - **Pull request:** https://github.com/akhilgummadi789-hub/FriendSuggest/pull/6
 
-The hosted preview and API are test environments. The assignment-facing frontend now opens directly to a public algorithm explorer; no sign-in is required to try the seeded demo graph. The backend exposes `GET /demo/users` and `GET /demo/recommendations/{user_id}` for this walkthrough. These endpoints use a separate deterministic synthetic graph (including an isolated user), never the persisted campus-user graph. The older authenticated campus-commerce flows remain in the repository but are not part of the assignment demo. No real retailer, payment, inventory, or delivery service is connected.
+The hosted preview and API are test environments. The assignment-facing frontend now opens directly to a public algorithm explorer; no sign-in is required to try the seeded demo graph. The backend exposes `GET /demo/users` and `GET /demo/recommendations/{user_id}` for this walkthrough. These endpoints use a separate deterministic synthetic graph (including an isolated user), never the persisted campus-user graph. In the demo graph, target user 1 has direct friends 2 and 3; users 4, 5, and 6 each share both as mutual friends, so the expected ranking is `(4, 2), (5, 2), (6, 2)`. User 7 is isolated and receives no recommendations. The older authenticated campus-commerce flows remain in the repository but are not part of the assignment demo. No real retailer, payment, inventory, or delivery service is connected.
 
 ## Suggested evaluator walkthrough
 
