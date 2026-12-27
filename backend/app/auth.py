@@ -48,7 +48,7 @@ def require_auth(authorization: str | None = Header(default=None)) -> dict:
             signing_key.key,
             algorithms=["EdDSA"],
             issuer=issuer,
-            options={"require": ["exp", "iss", "sub"]},
+            options={"require": ["exp", "iss", "sub"], "verify_aud": False},
         )
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="Authentication is not configured") from error
