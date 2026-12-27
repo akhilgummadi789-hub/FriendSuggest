@@ -34,6 +34,13 @@ def initialize_database():
                     CHECK (user_a < user_b)
                 )
             """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS coorders (
+                    order_id TEXT PRIMARY KEY,
+                    participants TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
             count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if count == 0:
                 with connection.cursor() as cursor:
@@ -61,6 +68,13 @@ def initialize_database():
                     PRIMARY KEY (user_a, user_b),
                     FOREIGN KEY (user_a) REFERENCES users(user_id),
                     FOREIGN KEY (user_b) REFERENCES users(user_id)
+                )
+            """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS coorders (
+                    order_id TEXT PRIMARY KEY,
+                    participants TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
             count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
@@ -108,3 +122,64 @@ def save_friendship(user_a, user_b):
                    VALUES (?, ?)""",
                 (first, second)
             )
+
+
+def save_coorder(order_id, participants):
+    """Atomically record one simulated order and its friendship edges.
+
+    Returns False for an identical retry, True for a newly recorded order.
+    Raises ValueError if an order ID is reused with different participants.
+    """
+    import json
+
+    normalized = sorted(set(participants))
+    if len(normalized) < 2:
+        raise ValueError("A co-order requires at least two distinct participants")
+    participant_json = json.dumps(normalized, separators=(",", ":"))
+
+    with _connect() as connection:
+        if DATABASE_URL:
+            inserted = connection.execute(
+                """INSERT INTO coorders (order_id, participants)
+                   VALUES (%s, %s) ON CONFLICT (order_id) DO NOTHING
+                   RETURNING order_id""",
+                (order_id, participant_json)
+            ).fetchone()
+            existing = connection.execute(
+                "SELECT participants FROM coorders WHERE order_id = %s",
+                (order_id,)
+            ).fetchone()
+        else:
+            inserted = connection.execute(
+                """INSERT OR IGNORE INTO coorders (order_id, participants)
+                   VALUES (?, ?)""",
+                (order_id, participant_json)
+            ).rowcount == 1
+            existing = connection.execute(
+                "SELECT participants FROM coorders WHERE order_id = ?",
+                (order_id,)
+            ).fetchone()
+
+        if existing is None or existing[0] != participant_json:
+            raise ValueError("This order ID has already been used for a different group")
+
+        if not inserted:
+            return False
+
+        edges = [(min(normalized[0], user_id), max(normalized[0], user_id))
+                 for user_id in normalized[1:]]
+        if DATABASE_URL:
+            with connection.cursor() as cursor:
+                cursor.executemany(
+                    """INSERT INTO friendships (user_a, user_b)
+                       VALUES (%s, %s) ON CONFLICT DO NOTHING""",
+                    edges
+                )
+        else:
+            connection.executemany(
+                """INSERT OR IGNORE INTO friendships (user_a, user_b)
+                   VALUES (?, ?)""",
+                edges
+            )
+
+    return True

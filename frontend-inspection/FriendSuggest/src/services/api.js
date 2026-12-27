@@ -1,4 +1,3 @@
-
 const API_URL =
   import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -22,11 +21,20 @@ function getProfile(id) {
 }
 
 async function apiRequest(endpoint, options = {}) {
-  const response = await fetch(`${API_URL}${endpoint}`, options);
+  let response;
+  try {
+    response = await fetch(`${API_URL}${endpoint}`, options);
+  } catch {
+    throw new Error("Unable to reach FriendSuggest. Check your connection and try again.");
+  }
 
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.detail || `API request failed: ${response.status}`);
+    const payload = await response.json().catch(() => ({}));
+    const detail = payload.detail;
+    const message = typeof detail === "string"
+      ? detail
+      : detail?.message || `Request failed (${response.status}). Please try again.`;
+    throw new Error(message);
   }
 
   return response.json();
@@ -39,7 +47,6 @@ export async function getUsers() {
 
 export async function getRecommendations(userId) {
   const data = await apiRequest(`/recommendations/${userId}`);
-
   return data.recommendations.map((recommendation) => ({
     id: recommendation.user_id,
     ...getProfile(recommendation.user_id),
@@ -51,32 +58,27 @@ export async function getRecommendations(userId) {
 }
 
 export async function completeCoOrder(userId, selectedUserIds) {
-  const orderId = `ORDER-${Date.now()}`;
-  const results = [];
+  const orderId = `ORDER-${globalThis.crypto?.randomUUID?.() || Date.now().toString(36)}`;
+  const result = await apiRequest("/coorders/complete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      user_id: userId,
+      participant_ids: selectedUserIds,
+      order_id: orderId,
+    }),
+  });
 
-  for (const selectedUserId of selectedUserIds) {
-    const result = await apiRequest("/coorders/complete", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        user_a: userId,
-        user_b: selectedUserId,
-        order_id: orderId,
-      }),
-    });
-
-    if (
-      !result ||
-      !result.message ||
-      !result.message.toLowerCase().includes("friend")
-    ) {
-      throw new Error(`Friendship with user ${selectedUserId} was not confirmed.`);
-    }
-
-    results.push(result);
+  if (!result?.order_id) {
+    throw new Error("The server did not confirm the simulated co-order.");
   }
 
-  return { success: true, message: "Co-order simulation completed.", results };
+  return {
+    success: true,
+    alreadyProcessed: result.already_processed,
+    message: result.message,
+    orderId: result.order_id,
+  };
 }
 
 export async function getBenchmark() {
