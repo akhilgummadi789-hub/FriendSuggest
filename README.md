@@ -1,60 +1,98 @@
 # FriendSuggest
 
-**Discover campus connections through mutual friends and coordinate simulated group orders.**
+**Algorithm-first social graph recommendations using two-hop BFS and mutual-friend ranking.**
 
-FriendSuggest is a campus-focused prototype with:
-- A two-hop social-graph recommendation engine that ranks candidates by mutual friends.
-- A simulated co-order flow that demonstrates how small baskets can be combined.
-- Managed email/password authentication, email OTP verification, and invitation-code-gated campus profiles.
+FriendSuggest is a campus-network prototype. Its assessed core is an undirected graph recommendation engine with a naive full-scan baseline, a depth-limited BFS implementation, correctness tests, and repeatable benchmark tooling. The web application is a demonstration layer around that algorithm.
 
-> **Prototype scope:** Orders are simulated. The app does not connect to a retailer, payment processor, inventory system, or delivery service. Cart values and thresholds are illustrative demo data.
+## Assignment requirements covered
 
-## Preview and API
+- Undirected graph stored as adjacency sets.
+- Naive full-graph scan and optimized two-hop traversal.
+- Exclude the target user and all existing direct friends.
+- Recommend only candidates reachable through at least one mutual friend (exactly distance two).
+- Rank by mutual-friend count descending, then user ID ascending.
+- Compare both implementations for identical ordered results.
+- Benchmark dataset sizes: 1,000/3,000; 10,000/30,000; 50,000/200,000; 100,000/500,000; and 500,000/2,000,000 users/friendships.
+- Benchmark 100 randomly selected target users over 5 repetitions per dataset.
+- Record latency, work counters, unique candidate counts, peak additional Python memory, and result equivalence.
 
-- Frontend preview: https://friend-suggest-git-feat-neon-auth-foundation-avengers-bac1.vercel.app/
-- Test API: https://friendsuggest-auth-test.onrender.com/
-- API docs: https://friendsuggest-auth-test.onrender.com/docs
-- Pull request: https://github.com/akhilgummadi789-hub/FriendSuggest/pull/6
+## Algorithm
 
-The preview uses an isolated Neon Auth configuration and test database. It is not the production deployment.
+### Naive baseline
 
-## Features
+For every user in the graph:
+1. Skip the target user and the target's direct friends.
+2. Intersect the target's friend set with the candidate's friend set.
+3. Keep candidates with at least one mutual friend.
+4. Sort by mutual-friend count descending and user ID ascending.
 
-- **Authentication:** email/password sign-up and sign-in using Neon Managed Auth; email OTP verification is required for new accounts.
-- **Campus onboarding:** verified accounts must provide a valid invitation code before accessing protected campus features.
-- **Recommendations:** second-degree candidates ranked by mutual-friend count, with mutual connections displayed.
-- **Split & Connect:** select sample carts and complete a simulated co-order.
-- **Benchmark:** compare prepared naive and optimized recommendation datasets.
+This is intentionally simple and serves as the correctness baseline. It examines all (V) users, even when only a small part of the graph is relevant.
 
-The demo includes seeded campus users and illustrative cart data. User account identity is mapped to an application profile after invitation-code validation.
+### Optimized implementation
 
-## Recommendation logic
+The optimized implementation uses a queue-based BFS limited to two hops:
+1. Initialize the queue with each direct friend at depth 1.
+2. For each depth-1 vertex, inspect its adjacency list.
+3. Exclude the target and every direct friend.
+4. Increment the candidate's count each time that candidate is encountered through a direct friend. This count is the number of mutual friends.
+5. Do not expand depth-2 candidates.
+6. Sort by count descending, then user ID ascending.
 
-Friendships form an undirected graph. For a signed-in user, the optimized recommender:
-1. Visits each direct friend.
-2. Visits each direct friend's neighbors.
-3. Excludes the signed-in user and existing direct friends.
-4. Counts mutual friends for each remaining candidate.
-5. Sorts by mutual-friend count descending, then user ID ascending.
+The same candidate can be encountered through multiple direct friends. Those repeated encounters are intentional: they accumulate the mutual-friend score. The algorithm does not need to explore beyond depth two.
 
-This is a two-hop recommendation, not a claim that every recommended person is a verified friend or that the graph captures all campus relationships.
+### Complexity
 
-## Architecture
+Let (V) be the number of users, (d(t)) the target's degree, (d(u)) the degree of a direct friend (u), and (C) the number of unique candidates discovered.
 
-- **Frontend:** React, Vite, Recharts, lucide-react, Neon Auth client.
-- **Backend:** FastAPI, Pydantic, PyJWT.
-- **Database:** Neon PostgreSQL in hosted environments; SQLite is available for local development.
-- **Authentication:** Neon Managed Auth (Better Auth) issuing JWTs; backend verifies signatures against the branch JWKS.
-- **Hosting:** Vercel frontend and Render API.
+- **Naive:** scans all (V) users and performs a set intersection for each eligible user; the work depends on the sizes of the sets being intersected, followed by (O(C\log C)) ranking.
+- **Optimized:** (O(\sum_{u\in N(t)} d(u) + C\log C)) time, where (N(t)) is the target's direct-neighbour set. It inspects only adjacency entries belonging to direct friends, then sorts the discovered candidates.
+- **Optimized auxiliary space:** (O(C + d(t) + Q)), where (Q) is the number of depth-2 queue entries generated. The graph itself is stored separately as adjacency sets.
 
-Protected API routes validate a bearer JWT and map its subject to an application account. The admin-only `POST /admin/invitations` endpoint additionally requires the `ADMIN_INVITE_SECRET` environment variable in the `X-Admin-Secret` request header; it returns a raw one-time code once, while only its SHA-256 hash is stored. The `/me/profile` onboarding endpoint requires a valid invitation code. Do not expose auth tokens, database URLs, or invitation codes in source control or public logs.
+The optimized method is especially effective when the target's two-hop neighbourhood is much smaller than the full graph. A high-degree target or high-degree direct friends can still produce substantial work; BFS does not make every graph query constant-time.
 
-## Local development
+## Benchmark methodology
 
-### Requirements
+Run the benchmark from the `backend` directory:
 
-- Python 3.10+
-- Node.js and npm
+```bash
+python run_all_benchmarks.py
+```
+
+The script builds one graph per dataset, samples 100 target users (or all users if the graph is smaller), and repeats the same target sample five times. It measures algorithm latency separately from statistics collection and peak-memory measurement. Results are written to `backend/benchmark_results.json`.
+
+### Graph model
+
+The current generator creates multiple disconnected communities. Every community is internally connected by a ring, then receives additional edges selected with a fixed Zipf-like rank bias. This creates many low-degree vertices and a smaller number of hubs while ensuring there are no edges between communities. The generator uses a fixed seed so runs are reproducible.
+
+This is a synthetic workload, not a claim that it perfectly reproduces a real campus social network. The fixed seed and graph model should be disclosed when presenting results.
+
+### Important benchmark status
+
+The committed `backend/benchmark_results.json` was produced by an earlier uniform-random graph generator. Those numbers are retained as historical output but **must not be presented as results from the current community-and-hub generator**. Regenerate the JSON using the command above before submitting final performance claims. The benchmark code and metrics have been updated; the new benchmark has not been executed by this repository update.
+
+Metric definitions:
+- **Users examined:** number of graph vertices visited by the naive full scan.
+- **Adjacency entries examined / friendship traversals:** number of adjacency entries inspected by the optimized two-hop traversal.
+- **Friendship checks (naive):** estimated set-intersection probes, using the smaller set size for each eligible candidate.
+- **Unique candidates:** distinct non-friend candidates with at least one mutual friend.
+- **Peak additional Python memory:** tracemalloc peak during one algorithm call; it excludes the already-built graph and is not total process memory.
+- **Results match:** whether both implementations return identical ordered `(user_id, mutual_count)` pairs.
+
+## Tests
+
+From the repository root:
+
+```bash
+python -m pytest -q
+```
+
+The tests cover algorithm equivalence, mutual-friend counting, exclusion of the target and direct friends, deterministic tie-breaking, two-hop boundary enforcement, and isolated targets.
+
+GitHub Actions runs backend tests and a frontend production build on pushes and pull requests.
+
+## Run locally
+
+Requirements: Python 3.10+ and Node.js/npm.
 
 ### Backend
 
@@ -66,12 +104,11 @@ python -m venv backend/.venv
 backend/.venv/Scripts/Activate.ps1
 # macOS/Linux:
 # source backend/.venv/bin/activate
-
 pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --app-dir backend
 ```
 
-Set `ADMIN_INVITE_SECRET` to a long random secret on the backend before using the admin invitation endpoint. Keep it private and never commit it. To issue a code, send `POST /admin/invitations` with the `X-Admin-Secret` header; copy the returned code immediately because it cannot be retrieved later. The API uses SQLite by default for local development. Set `DATABASE_URL` to use PostgreSQL. To exercise authenticated routes locally, configure `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` for a dedicated Neon Auth branch.
+The API is then available at `http://127.0.0.1:8000`; interactive API documentation is at `http://127.0.0.1:8000/docs`.
 
 ### Frontend
 
@@ -80,7 +117,7 @@ cd frontend-inspection/FriendSuggest
 npm install
 ```
 
-Create `.env.local` with the appropriate development endpoints:
+Create `.env.local` with the API URL and, if using the hosted authentication flow, the Neon Auth URL:
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
@@ -93,47 +130,20 @@ Then run:
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally http://localhost:5173). Add local and deployed preview origins to the Neon Auth trusted origins and backend CORS allowlist as appropriate.
+## Demo and deployment
 
-## API reference
+- **Preview frontend:** https://friend-suggest-9wlwb199k-avengers-bac1.vercel.app/
+- **Test API:** https://friendsuggest-auth-test.onrender.com/
+- **API docs:** https://friendsuggest-auth-test.onrender.com/docs
+- **Pull request:** https://github.com/akhilgummadi789-hub/FriendSuggest/pull/6
 
-| Method | Endpoint | Access | Purpose |
-|---|---|---|---|
-| GET | `/` | Public | API health |
-| GET | `/benchmark` | Public | Prepared benchmark datasets |
-| GET | `/me` | Authenticated + onboarded | Current application profile |
-| POST | `/me/profile` | Authenticated | Create profile using invitation code |
-| POST | `/admin/invitations` | Admin secret required | Issue a one-time invitation code |
-| GET | `/users` | Authenticated + onboarded | List campus user IDs |
-| GET | `/users/me/friends` | Authenticated + onboarded | Current user's direct friends |
-| GET | `/recommendations/me` | Authenticated + onboarded | Two-hop recommendations |
-| POST | `/coorders/complete` | Authenticated + onboarded | Record a simulated co-order |
-
-Protected routes require `Authorization: Bearer <Neon Auth JWT>`. The backend validates the token signature using the configured JWKS endpoint and checks its issuer and required claims.
-
-## Tests
-
-Run backend tests from the repository root:
-
-```bash
-python -m pytest -q
-```
-
-The benchmark screen visualizes prepared data in `backend/benchmark_results.json`; it is not live production telemetry. Execution times depend on the machine and benchmark setup.
-
-## Security and demo limitations
-
-- Use separate Neon branches, database roles, and environment variables for test and production.
-- Never commit credentials, JWTs, OTPs, or invitation codes.
-- Invitation codes gate campus profile creation; distribute them only to intended participants.
-- Co-order completion is simulated. It is not a retailer order, payment, delivery booking, or independently verified transaction.
-- Sample profiles and cart values are illustrative.
-- Before real-world launch, add operational monitoring, abuse controls, privacy review, account recovery review, and a persisted order model with clear business rules.
+The hosted preview and API are test environments. The app includes an optional Neon Auth onboarding layer and a simulated co-order feature; neither changes the recommendation algorithm. No real retailer, payment, inventory, or delivery service is connected. The assignment demonstration should begin with the graph model, the naive baseline, the BFS implementation, and benchmark methodology—not the authentication or co-order flow.
 
 ## Suggested evaluator walkthrough
 
-1. Create an account and complete email OTP verification.
-2. Complete campus onboarding with an issued invitation code.
-3. Open Recommendations and explain the two-hop mutual-friend ranking.
-4. Demonstrate the sample cart combination and clearly state that the order is simulated.
-5. Open Benchmark and explain the naive-versus-optimized comparison.
+1. Explain the undirected adjacency-set graph and the two-hop recommendation definition.
+2. Show a small graph and manually identify the target's direct friends, eligible candidates, mutual-friend counts, and tie-break order.
+3. Compare the naive full scan with the depth-limited BFS implementation.
+4. Run the automated tests and show the two-hop boundary and isolated-user cases.
+5. Regenerate the five benchmark datasets and discuss latency, examined work, memory measurement limits, and identical rankings.
+6. Open the deployed preview only as a UI/API demonstration. Clearly identify authentication and co-orders as optional prototype features.
