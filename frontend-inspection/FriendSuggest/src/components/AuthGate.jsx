@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { authClient } from "../services/auth";
-import { apiRequest, setAccessToken } from "../services/api";
+import { apiRequest } from "../services/api";
 
 export default function AuthGate({ children }) {
   const [session, setSession] = useState(null);
@@ -21,17 +21,9 @@ export default function AuthGate({ children }) {
     const current = result?.data?.session ? result.data : null;
     setSession(current);
     if (!current) {
-      setAccessToken(null);
       setStage("auth");
       return;
     }
-
-    // Managed Neon Auth API JWTs must come from token(); the session token is not interchangeable.
-    const tokenResult = await authClient.token();
-    if (tokenResult?.error) throw tokenResult.error;
-    const token = tokenResult?.data?.token;
-    if (!token) throw new Error("Neon Auth did not return an API JWT. Please sign in again.");
-    setAccessToken(token);
 
     try {
       const me = await apiRequest("/me");
@@ -56,17 +48,9 @@ export default function AuthGate({ children }) {
         setSession(current);
 
         if (!current) {
-          setAccessToken(null);
           setStage("auth");
           return;
         }
-
-        // Managed Neon Auth API JWTs must come from token(); the session token is not interchangeable.
-    const tokenResult = await authClient.token();
-    if (tokenResult?.error) throw tokenResult.error;
-    const token = tokenResult?.data?.token;
-    if (!token) throw new Error("Neon Auth did not return an API JWT. Please sign in again.");
-    setAccessToken(token);
 
         try {
           const me = await apiRequest("/me");
@@ -151,7 +135,6 @@ export default function AuthGate({ children }) {
     try {
       const result = await authClient.signOut();
       if (result?.error) throw result.error;
-      setAccessToken(null);
       setSession(null);
       setProfile(null);
       setStage("auth");

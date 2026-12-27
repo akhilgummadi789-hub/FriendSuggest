@@ -3,9 +3,20 @@ import { authClient } from "./auth";
 const API_URL =
   import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-let accessToken = null;
-
-export function setAccessToken(token) { accessToken = token; }
+// Neon Auth puts the API JWT in data.session.token. The SDK caches the session
+// and fetches a new one shortly before the 15-minute JWT expires.
+// Do not use authClient.token() here: in @neon/auth 0.8.x it can be answered
+// from that session cache, which has no `token` field.
+async function getApiToken() {
+  const { data, error } = await authClient.getSession();
+  if (error) throw error;
+  const token = data?.session?.token;
+  // A JWT has three dot-separated parts; an opaque session token does not.
+  if (token?.split(".").length !== 3) {
+    throw new Error("Neon Auth did not return an API JWT. Please sign in again.");
+  }
+  return token;
+}
 
 const profiles = {
   1: { name: "Srisha", hostel: "Block A", cartValue: 180, threshold: 199, activeCart: false },
@@ -27,16 +38,7 @@ function getProfile(id) {
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  // Fetch a current Managed Auth JWT for every API request. These JWTs
-  // expire after 15 minutes; do not retain a potentially stale bearer token.
-  const tokenResult = await authClient.token();
-  if (tokenResult?.error) throw tokenResult.error;
-  const token = tokenResult?.data?.token;
-  if (!token) {
-    setAccessToken(null);
-    throw new Error("Neon Auth did not return an API JWT. Please sign in again.");
-  }
-  setAccessToken(token);
+  const token = await getApiToken();
 
   let response;
   try {
