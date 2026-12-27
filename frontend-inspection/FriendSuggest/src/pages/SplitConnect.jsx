@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getUsers, completeCoOrder } from "../services/api";
+import { getMe, completeCoOrder } from "../services/api";
 
 function SplitConnect({ selectedUsers, setSelectedUsers, onOrderComplete }) {
   const [currentUser, setCurrentUser] = useState(null);
@@ -9,10 +9,8 @@ function SplitConnect({ selectedUsers, setSelectedUsers, onOrderComplete }) {
 
   useEffect(() => {
     let active = true;
-    getUsers()
-      .then((users) => {
-        if (active) setCurrentUser(users.find((user) => user.id === 1) || null);
-      })
+    getMe()
+      .then((user) => { if (active) setCurrentUser(user); })
       .catch((error) => {
         if (active) setLoadError(error.message);
       });
@@ -42,10 +40,7 @@ function SplitConnect({ selectedUsers, setSelectedUsers, onOrderComplete }) {
     try {
       setLoading(true);
       setMessage("");
-      const result = await completeCoOrder(
-        currentUser.id,
-        selectedUsers.map((user) => user.id)
-      );
+      const result = await completeCoOrder(selectedUsers.map((user) => user.id));
       setMessage(result.alreadyProcessed
         ? "This simulated order was already processed; no duplicate friendships were created."
         : "Simulated group order completed. Your graph has been updated.");

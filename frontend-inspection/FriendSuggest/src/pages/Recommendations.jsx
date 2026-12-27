@@ -7,15 +7,30 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    getRecommendations(1)
-      .then((data) => { if (active) setUsers(data); })
-      .catch((err) => { if (active) setError(err.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [refreshKey]);
+  let active = true;
+
+  getRecommendations()
+    .then((data) => {
+      if (active) {
+        setUsers(data);
+        setError("");
+      }
+    })
+    .catch((err) => {
+      if (active) {
+        setError(err.message);
+      }
+    })
+    .finally(() => {
+      if (active) {
+        setLoading(false);
+      }
+    });
+
+  return () => {
+    active = false;
+  };
+}, [refreshKey]);
 
   function handleJoin(user) {
     setSelectedUsers((previous) => previous.some((item) => item.id === user.id)
@@ -32,7 +47,7 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
         <div><h1>Friend Recommendations</h1><p>Find campus friends to combine grocery and daily-essentials orders.</p></div>
       </div>
       {users.length === 0 ? (
-        <p className="empty-message">No second-degree recommendations are available yet.</p>
+        <div className="empty-message"><h2>You are among the first students here!</h2><p>There are no other registered student profiles to discover yet. Invite a classmate to join FriendSuggest; recommendations will appear as more students sign up.</p></div>
       ) : (
         <div className="recommendation-list">
           {users.map((user) => {
@@ -44,18 +59,21 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
                   <div><h2>{user.name}</h2><p>User ID: {user.id}</p></div>
                 </div>
                 <div className="mutual-info">
-                  <h3>{user.mutualCount} Mutual Friends</h3>
-                  <p>{user.mutualFriends.join(", ")}</p>
+                  {user.recommendationType === "new_student" ? <><h3>New student to discover</h3><p>No mutual connections yet</p></> : <><h3>{user.mutualCount} Mutual Friends</h3><p>{user.mutualFriends.join(", ")}</p></>}
                 </div>
-                <div className="cart-info">
-                  <p>Hostel: {user.hostel}</p>
-                  <p>Cart Value: ₹{user.cartValue}</p>
-                  <p>₹{Math.max(0, user.threshold - user.cartValue)} short of the illustrative ₹{user.threshold} minimum</p>
-                  <span className={user.activeCart ? "status active-status" : "status inactive-status"}>
-                    {user.activeCart ? "Active Cart" : "No Active Cart"}
-                  </span>
-                </div>
-                {user.activeCart ? (
+                {user.recommendationType === "new_student" ? (
+                  <p className="cart-info">This student has joined FriendSuggest. Their cart and profile details are not available yet.</p>
+                ) : (
+                  <div className="cart-info">
+                    <p>Hostel: {user.hostel}</p>
+                    <p>Cart Value: ₹{user.cartValue}</p>
+                    <p>₹{Math.max(0, user.threshold - user.cartValue)} short of the illustrative ₹{user.threshold} minimum</p>
+                    <span className={user.activeCart ? "status active-status" : "status inactive-status"}>
+                      {user.activeCart ? "Active Cart" : "No Active Cart"}
+                    </span>
+                  </div>
+                )}
+                {user.recommendationType === "new_student" ? <span className="status inactive-status">Connection requests coming soon</span> : user.activeCart ? (
                   <button className={isSelected ? "join-btn selected-btn" : "join-btn"}
                     onClick={() => handleJoin(user)}>{isSelected ? "Remove" : "Join Cart"}</button>
                 ) : <button className="join-btn disabled-btn" disabled>Unavailable</button>}

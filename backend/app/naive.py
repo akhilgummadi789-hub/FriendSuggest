@@ -31,7 +31,7 @@ def recommend_naive(social_graph, target_user, stats=None):
 
         mutual = target_friends.intersection(candidate_friends)
 
-        friendship_checks += len(target_friends)
+        friendship_checks += min(len(target_friends), len(candidate_friends))
 
         count = len(mutual)
 

@@ -41,6 +41,24 @@ def initialize_database():
                     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS app_accounts (
+                    auth_subject TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL UNIQUE REFERENCES users(user_id),
+                    display_name TEXT NOT NULL,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS invitation_codes (
+                    code_hash TEXT PRIMARY KEY,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    used_at TIMESTAMPTZ
+                )
+            """)
+            connection.execute("CREATE SEQUENCE IF NOT EXISTS users_user_id_seq")
+            connection.execute("SELECT setval('users_user_id_seq', GREATEST(COALESCE((SELECT MAX(user_id) FROM users), 0) + 1, 7), false)")
+            connection.execute("ALTER TABLE users ALTER COLUMN user_id SET DEFAULT nextval('users_user_id_seq')")
             count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if count == 0:
                 with connection.cursor() as cursor:
@@ -75,6 +93,21 @@ def initialize_database():
                     order_id TEXT PRIMARY KEY,
                     participants TEXT NOT NULL,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS app_accounts (
+                    auth_subject TEXT PRIMARY KEY,
+                    user_id INTEGER NOT NULL UNIQUE REFERENCES users(user_id),
+                    display_name TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS invitation_codes (
+                    code_hash TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    used_at TEXT
                 )
             """)
             count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]

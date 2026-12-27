@@ -1,59 +1,114 @@
 # FriendSuggest
 
-**Turn small campus baskets into shared orders—and discover people through your existing social graph.**
+**Algorithm-first social graph recommendations using two-hop BFS and mutual-friend ranking.**
 
-FriendSuggest is a campus-focused prototype that combines two ideas:
-1. A social-graph recommendation engine that suggests people reachable through mutual friends.
-2. A simulated group-order flow that demonstrates how students can pool small baskets to reach an illustrative delivery minimum.
+FriendSuggest is a campus-network prototype. Its assessed core is an undirected graph recommendation engine with a naive full-scan baseline, a depth-limited BFS implementation, correctness tests, and repeatable benchmark tooling. The web application is a demonstration layer around that algorithm.
 
-> **Prototype scope:** Orders are simulated. FriendSuggest does not connect to Blinkit, Zepto, a payment processor, or a retailer. The ₹199 minimum and cart values are illustrative demo data, not a claim about any retailer's current policy. Actual minimums, fees, and availability vary by platform and location.
+## Assignment requirements covered
 
-## Live demo
+- Undirected graph stored as adjacency sets.
+- Naive full-graph scan and optimized two-hop traversal.
+- Exclude the target user and all existing direct friends.
+- Recommend only candidates reachable through at least one mutual friend (exactly distance two).
+- Rank by mutual-friend count descending, then user ID ascending.
+- Compare both implementations for identical ordered results.
+- Benchmark dataset sizes: 1,000/3,000; 10,000/30,000; 50,000/200,000; 100,000/500,000; and 500,000/2,000,000 users/friendships.
+- Benchmark 100 randomly selected target users over 5 repetitions per dataset.
+- Record latency, work counters, unique candidate counts, peak additional Python memory, and result equivalence.
 
-- Frontend: https://friend-suggest-psi.vercel.app/
-- Backend API: https://friendsuggest-api.onrender.com/
-- Interactive API docs: https://friendsuggest-api.onrender.com/docs
+## Algorithm
 
-## What the app demonstrates
+### Naive baseline
 
-- **Dashboard:** campus basket overview and illustrative minimum progress.
-- **Recommendations:** second-degree candidates ranked by the number of mutual friends, with the mutual connections shown.
-- **Split & Connect:** select eligible sample carts, calculate the combined basket, and complete a simulated co-order.
-- **Benchmark:** compare the naive and optimized recommendation approaches across prepared graph sizes.
+For every user in the graph:
+1. Skip the target user and the target's direct friends.
+2. Intersect the target's friend set with the candidate's friend set.
+3. Keep candidates with at least one mutual friend.
+4. Sort by mutual-friend count descending and user ID ascending.
 
-The current demo uses six seeded users. The signed-in user is represented by sample user ID `1`; authentication and user-managed profiles are not part of this prototype.
+This is intentionally simple and serves as the correctness baseline. It examines all (V) users, even when only a small part of the graph is relevant.
 
-## Recommendation logic
+### Optimized implementation
 
-Friendships form an undirected graph. For a target user, the optimized recommender:
+The optimized implementation uses a queue-based BFS limited to two hops:
+1. Initialize the queue with each direct friend at depth 1.
+2. For each depth-1 vertex, inspect its adjacency list.
+3. Exclude the target and every direct friend.
+4. Increment the candidate's count each time that candidate is encountered through a direct friend. This count is the number of mutual friends.
+5. Do not expand depth-2 candidates.
+6. Sort by count descending, then user ID ascending.
 
-1. Visits each direct friend.
-2. Visits each direct friend's neighbors (two-hop traversal).
-3. Excludes the target user and all existing direct friends.
-4. Counts how many distinct mutual-friend paths lead to each remaining candidate.
-5. Sorts by mutual-friend count descending, then user ID ascending.
+The same candidate can be encountered through multiple direct friends. Those repeated encounters are intentional: they accumulate the mutual-friend score. The algorithm does not need to explore beyond depth two.
 
-This is a **two-hop recommendation**, not a claim that every recommended person is a verified friend or that the graph captures all campus relationships.
+### Complexity
 
-For a target user with degree (d), the traversal work is proportional to the adjacency entries visited from their direct friends (approximately the sum of their friends' degrees), followed by sorting the unique candidates. This is generally more targeted than scanning every user in the graph.
+Let (V) be the number of users, (d(t)) the target's degree, (d(u)) the degree of a direct friend (u), and (C) the number of unique candidates discovered.
 
-## Architecture
+- **Naive:** scans all (V) users and performs a set intersection for each eligible user; the work depends on the sizes of the sets being intersected, followed by (O(C\log C)) ranking.
+- **Optimized:** (O(\sum_{u\in N(t)} d(u) + C\log C)) time, where (N(t)) is the target's direct-neighbour set. It inspects only adjacency entries belonging to direct friends, then sorts the discovered candidates.
+- **Optimized auxiliary space:** (O(C + d(t) + Q)), where (Q) is the number of depth-2 queue entries generated. The graph itself is stored separately as adjacency sets.
 
-- **Frontend:** React, Vite, Recharts, and lucide-react.
-- **Backend:** FastAPI and Pydantic.
-- **Persistence:** PostgreSQL when `DATABASE_URL` is configured; SQLite for local development.
-- **Hosting:** Vercel frontend, Render API, Neon PostgreSQL.
+The optimized method is especially effective when the target's two-hop neighbourhood is much smaller than the full graph. A high-degree target or high-degree direct friends can still produce substantial work; BFS does not make every graph query constant-time.
 
-The backend loads users and friendship edges from the database into an in-memory graph at startup. A successful simulated co-order writes the friendship to the database before updating the in-memory graph.
+## Benchmark methodology
 
-## Local development
+Run the benchmark from the `backend` directory:
 
-### Requirements
+```bash
+python run_all_benchmarks.py
+```
 
-- Python 3.10+
-- Node.js and npm
+The script builds one graph per dataset, samples 100 target users (or all users if the graph is smaller), and repeats the same target sample five times. Each timing trial collects its operation counters in the same call, avoiding extra untimed full-graph scans. Peak additional memory is measured separately with `tracemalloc` on the first sampled target for each algorithm; latency measurements are not run under memory tracing. Results are written to `backend/benchmark_results.json`.
 
-### 1. Start the API
+### Graph model
+
+The current generator creates multiple disconnected communities. Every community is internally connected by a ring, then receives additional edges selected with a fixed Zipf-like rank bias. This creates many low-degree vertices and a smaller number of hubs while ensuring there are no edges between communities. The generator uses a fixed seed so runs are reproducible.
+
+This is a synthetic workload, not a claim that it perfectly reproduces a real campus social network. The fixed seed and graph model should be disclosed when presenting results.
+
+### Latest benchmark results
+
+<sub>Generated by GitHub Actions run 52115409045 on the current disconnected-community / Zipf-like hub generator. Each dataset uses 100 sampled targets × 5 repetitions (500 paired trials); all rankings matched.</sub>
+
+| Users | Friendships | Naive avg (ms) | BFS avg (ms) | Speedup | Naive users examined | BFS adjacency entries | Unique candidates |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 3,000 | 0.546 | 0.023 | 23.8× | 1,000 | 65.92 | 41.98 |
+| 10,000 | 30,000 | 5.517 | 0.048 | 114.8× | 10,000 | 107.80 | 88.82 |
+| 50,000 | 200,000 | 32.264 | 0.098 | 329.2× | 50,000 | 197.94 | 146.54 |
+| 100,000 | 500,000 | 68.884 | 0.207 | 333.1× | 100,000 | 451.63 | 334.54 |
+| 500,000 | 2,000,000 | 324.191 | 0.352 | 922.1× | 500,000 | 653.75 | 540.86 |
+
+All five datasets report `results_match: true`. The speedup is the ratio of measured average naive latency to measured average BFS latency on the same sampled workload; it is machine- and graph-model-dependent, not a universal guarantee.
+
+**Memory measurement limitation:** the JSON records one separate `tracemalloc` call per algorithm on the first sampled target for each dataset. It excludes the graph allocation and is not a process-RSS measurement or the maximum over all 100 sampled targets. Treat these values as a single-target auxiliary-allocation sample, not a graph-wide peak-memory claim. The latency trials are not run under memory tracing.
+
+The committed JSON is the source of truth for the full counters and memory samples. Re-run `python run_all_benchmarks.py` from `backend` to reproduce the benchmark on the same fixed-seed generator. Timing will vary by machine.
+
+Metric definitions:
+- **Users examined:** number of graph vertices visited by the naive full scan.
+- **Adjacency entries examined / friendship traversals:** number of adjacency entries inspected by the optimized two-hop traversal.
+- **Friendship checks (naive):** estimated set-intersection probes, using the smaller set size for each eligible candidate.
+- **Unique candidates:** distinct non-friend candidates with at least one mutual friend.
+- **Peak additional Python memory:** tracemalloc peak during one representative sampled-target call per algorithm and dataset; it excludes the already-built graph and is not total process memory. This memory sample is separate from the repeated latency trials.
+- **Results match:** whether both implementations return identical ordered `(user_id, mutual_count)` pairs.
+
+## Tests
+
+From the repository root:
+
+```bash
+python -m pytest -q
+```
+
+The tests cover algorithm equivalence, mutual-friend counting, exclusion of the target and direct friends, deterministic tie-breaking, two-hop boundary enforcement, and isolated targets.
+
+GitHub Actions runs backend tests and a frontend production build on pushes and pull requests.
+
+## Run locally
+
+Requirements: Python 3.10+ and Node.js/npm.
+
+### Backend
 
 From the repository root:
 
@@ -63,26 +118,24 @@ python -m venv backend/.venv
 backend/.venv/Scripts/Activate.ps1
 # macOS/Linux:
 # source backend/.venv/bin/activate
-
 pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --app-dir backend
 ```
 
-The local API uses SQLite by default and creates `backend/friendsuggest.db`. To use PostgreSQL, set `DATABASE_URL` in your environment before starting the API.
+The API is then available at `http://127.0.0.1:8000`; interactive API documentation is at `http://127.0.0.1:8000/docs`.
 
-### 2. Start the frontend
-
-In a second terminal:
+### Frontend
 
 ```bash
 cd frontend-inspection/FriendSuggest
 npm install
 ```
 
-Create `.env.local` if you want to point the frontend at a non-default API:
+Create `.env.local` with the API URL and, if using the hosted authentication flow, the Neon Auth URL:
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
+VITE_NEON_AUTH_URL=https://YOUR-NEON-AUTH-INSTANCE/neondb/auth
 ```
 
 Then run:
@@ -91,76 +144,20 @@ Then run:
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally http://localhost:5173).
+## Demo and deployment
 
-### 3. Production configuration
+- **Preview frontend:** https://vercel.com/avengers-bac1/friend-suggest
+- **Test API:** https://friendsuggest-auth-test.onrender.com/
+- **API docs:** https://friendsuggest-auth-test.onrender.com/docs
+- **Pull request:** https://github.com/akhilgummadi789-hub/FriendSuggest/pull/6
 
-The deployed frontend needs `VITE_API_URL=https://friendsuggest-api.onrender.com` in its Vercel Production environment. The Render API needs `DATABASE_URL` configured with a least-privilege application database role. Never commit database credentials or place them in frontend environment variables.
+The hosted preview and API are test environments. The assignment-facing frontend now opens directly to a public algorithm explorer; no sign-in is required to try the seeded demo graph. The backend exposes `GET /demo/users` and `GET /demo/recommendations/{user_id}` for this walkthrough. These endpoints use a separate deterministic synthetic graph (including an isolated user), never the persisted campus-user graph. In the demo graph, target user 1 has direct friends 2 and 3; users 4, 5, and 6 each share both as mutual friends, so the expected ranking is `(4, 2), (5, 2), (6, 2)`. User 7 is isolated and receives no recommendations. The older authenticated campus-commerce flows remain in the repository but are not part of the assignment demo. No real retailer, payment, inventory, or delivery service is connected.
 
-## API reference
+## Suggested evaluator walkthrough
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/` | API health response |
-| GET | `/users` | List user IDs |
-| GET | `/users/{user_id}/friends` | List a user's direct friends |
-| GET | `/recommendations/{user_id}` | Ranked two-hop recommendations and mutual friends |
-| POST | `/coorders/complete` | Record a simulated co-order friendship |
-| GET | `/benchmark` | Return prepared benchmark datasets |
-
-Example recommendation request:
-
-```bash
-curl http://127.0.0.1:8000/recommendations/1
-```
-
-Example co-order request (simulation only):
-
-```bash
-curl -X POST http://127.0.0.1:8000/coorders/complete \
-  -H "Content-Type: application/json" \
-  -d '{"user_a":1,"user_b":4,"order_id":"DEMO-ORDER-001"}'
-```
-
-A co-order request currently records a friendship edge; it is not a retailer order, payment, delivery booking, or independently verified transaction. Do not send production requests merely to test the API, because successful requests change the persistent social graph.
-
-## Testing and benchmark interpretation
-
-Backend tests are located in `backend/tests`. Run them from the repository root:
-
-```bash
-python -m pytest -q
-```
-
-The benchmark screen visualizes prepared results in `backend/benchmark_results.json`; it is a reproducible comparison dataset, not live production telemetry. Reported execution times depend on the machine and benchmark setup. The optimized algorithm's correctness should be checked against the naive implementation for each generated dataset.
-
-## Current limitations
-
-- No authentication, authorization, or account recovery.
-- Sample profiles, cart amounts, and active-cart availability are static frontend demo data.
-- Co-order completion is simulated; there is no retailer, payment, inventory, or delivery integration.
-- The API currently treats a successful co-order submission as the event that creates a friendship. The `order_id` is returned for traceability but is not backed by a persisted order ledger or idempotency constraint.
-- The backend graph is loaded at process startup. If multiple API instances are introduced, graph refresh/consistency needs a deliberate strategy.
-- The app is a prototype, not a production marketplace. Add authentication, authorization, order persistence/idempotency, validation, observability, and privacy controls before real users or real transactions.
-
-## Suggested demo walkthrough
-
-1. Open the Dashboard and explain the illustrative basket threshold.
-2. Open Recommendations and explain why candidates are second-degree connections.
-3. Point out the mutual-friend count and names that justify the ranking.
-4. Select an active sample cart and open Split & Connect.
-5. Explain how the combined basket changes the threshold progress.
-6. Complete the simulated co-order only when you intend to demonstrate a real graph update in the demo database.
-7. Open Benchmark and explain both execution time and traversal-work comparisons.
-
-## Repository layout
-
-```text
-backend/
-  app/                 FastAPI routes and graph algorithms
-  database.py          PostgreSQL / SQLite persistence
-  tests/               Backend tests
-  benchmark_results.json
-frontend-inspection/
-  FriendSuggest/       React + Vite frontend
-```
+1. Explain the undirected adjacency-set graph and the two-hop recommendation definition.
+2. Show a small graph and manually identify the target's direct friends, eligible candidates, mutual-friend counts, and tie-break order.
+3. Compare the naive full scan with the depth-limited BFS implementation.
+4. Run the automated tests and show the two-hop boundary and isolated-user cases.
+5. Regenerate the five benchmark datasets and discuss latency, examined work, memory measurement limits, and identical rankings.
+6. Open the deployed preview, select a target user, and inspect the ranked candidates. The demo calls the same optimized BFS implementation used by the authenticated API.
