@@ -36,16 +36,17 @@ def initialize_database():
             """)
             count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             if count == 0:
-                connection.executemany(
-                    "INSERT INTO users (user_id) VALUES (%s) ON CONFLICT DO NOTHING",
-                    [(i,) for i in range(1, 7)]
-                )
-                connection.executemany(
-                    """INSERT INTO friendships (user_a, user_b)
-                       VALUES (%s, %s) ON CONFLICT DO NOTHING""",
-                    [(1, 2), (1, 3), (2, 4), (3, 4),
-                     (2, 5), (3, 5), (2, 6), (3, 6)]
-                )
+                with connection.cursor() as cursor:
+                    cursor.executemany(
+                        "INSERT INTO users (user_id) VALUES (%s) ON CONFLICT DO NOTHING",
+                        [(i,) for i in range(1, 7)]
+                    )
+                    cursor.executemany(
+                        """INSERT INTO friendships (user_a, user_b)
+                           VALUES (%s, %s) ON CONFLICT DO NOTHING""",
+                        [(1, 2), (1, 3), (2, 4), (3, 4),
+                         (2, 5), (3, 5), (2, 6), (3, 6)]
+                    )
         else:
             connection.execute("PRAGMA foreign_keys = ON")
             connection.execute("""
