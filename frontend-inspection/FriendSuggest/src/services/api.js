@@ -1,3 +1,5 @@
+import { authClient } from "./auth";
+
 const API_URL =
   import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -25,6 +27,15 @@ function getProfile(id) {
 }
 
 async function apiRequest(endpoint, options = {}) {
+  // Neon access JWTs expire after 15 minutes; refresh from the session before
+  // each API call instead of reusing a potentially expired in-memory token.
+  try {
+    const sessionResult = await authClient.getSession();
+    accessToken = sessionResult?.data?.session?.token || null;
+  } catch {
+    accessToken = null;
+  }
+
   let response;
   try {
     const headers = new Headers(options.headers || {});
