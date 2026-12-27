@@ -137,7 +137,7 @@ npm run dev
 - **API docs:** https://friendsuggest-auth-test.onrender.com/docs
 - **Pull request:** https://github.com/akhilgummadi789-hub/FriendSuggest/pull/6
 
-The hosted preview and API are test environments. The app includes an optional Neon Auth onboarding layer and a simulated co-order feature; neither changes the recommendation algorithm. No real retailer, payment, inventory, or delivery service is connected. The assignment demonstration should begin with the graph model, the naive baseline, the BFS implementation, and benchmark methodology—not the authentication or co-order flow.
+The hosted preview and API are test environments. The assignment-facing frontend now opens directly to a public algorithm explorer; no sign-in is required to try the seeded demo graph. The backend exposes `GET /demo/users` and `GET /demo/recommendations/{user_id}` for this walkthrough. The older authenticated campus-commerce flows remain in the repository but are not part of the assignment demo. No real retailer, payment, inventory, or delivery service is connected.
 
 ## Suggested evaluator walkthrough
 
@@ -146,4 +146,4 @@ The hosted preview and API are test environments. The app includes an optional N
 3. Compare the naive full scan with the depth-limited BFS implementation.
 4. Run the automated tests and show the two-hop boundary and isolated-user cases.
 5. Regenerate the five benchmark datasets and discuss latency, examined work, memory measurement limits, and identical rankings.
-6. Open the deployed preview only as a UI/API demonstration. Clearly identify authentication and co-orders as optional prototype features.
+6. Open the deployed preview, select a target user, and inspect the ranked candidates. The demo calls the same optimized BFS implementation used by the authenticated API.
