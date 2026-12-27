@@ -68,7 +68,7 @@ This is a synthetic workload, not a claim that it perfectly reproduces a real ca
 
 ### Important benchmark status
 
-The committed `backend/benchmark_results.json` was produced by an earlier uniform-random graph generator. Those numbers are retained as historical output but **must not be presented as results from the current community-and-hub generator**. Regenerate the JSON using the command above before submitting final performance claims. The benchmark code and metrics have been updated; the new benchmark has not been executed by this repository update.
+The committed `backend/benchmark_results.json` was produced by an earlier uniform-random graph generator. Those numbers are retained as historical output but **must not be presented as results from the current community-and-hub generator**. Regenerate the JSON using the command above before submitting final performance claims. The full current-generator benchmark is running in GitHub Actions; do not present final performance claims until that run completes and publishes the new JSON.
 
 Metric definitions:
 - **Users examined:** number of graph vertices visited by the naive full scan.
