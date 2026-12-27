@@ -1,25 +1,40 @@
 import json
+import re
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.optimized import recommend_optimized
 from app.recommendations import get_mutual_friends
-from database import initialize_database, load_graph, save_friendship
+from database import initialize_database, load_graph, save_coorder
 
 
 class CoOrderRequest(BaseModel):
-    user_a: int
-    user_b: int
-    order_id: str
+    user_id: int = Field(gt=0)
+    participant_ids: list[int] = Field(min_length=1, max_length=20)
+    order_id: str = Field(min_length=8, max_length=80)
+
+    @field_validator("order_id")
+    @classmethod
+    def validate_order_id(cls, value):
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", value):
+            raise ValueError("order_id may contain only letters, numbers, hyphens, and underscores")
+        return value
+
+    @field_validator("participant_ids")
+    @classmethod
+    def validate_unique_participants(cls, value):
+        if len(value) != len(set(value)):
+            raise ValueError("participant_ids must not contain duplicates")
+        return value
 
 
 app = FastAPI(
     title="FriendSuggest API",
     description="A social graph-based friend recommendation system",
-    version="1.0.0"
+    version="1.1.0"
 )
 
 app.add_middleware(
@@ -34,14 +49,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Load persistent friendships into the in-memory graph at startup.
 initialize_database()
 social = load_graph()
 
 
 @app.get("/")
 def home():
-    return {"message": "FriendSuggest API is running"}
+    return {"message": "FriendSuggest API is running", "version": app.version}
 
 
 @app.get("/recommendations/{user_id}")
@@ -76,28 +90,29 @@ def get_user_friends(user_id: int):
 
 @app.post("/coorders/complete")
 def complete_coorder(request: CoOrderRequest):
-    user_a = request.user_a
-    user_b = request.user_b
+    participants = [request.user_id, *request.participant_ids]
+    if len(participants) != len(set(participants)):
+        raise HTTPException(status_code=400, detail="The current user cannot also appear in participant_ids")
 
-    if user_a not in social.graph or user_b not in social.graph:
-        raise HTTPException(status_code=404, detail="One or both users do not exist")
-    if user_a == user_b:
-        raise HTTPException(status_code=400, detail="A user cannot be friends with themselves")
-    if user_b in social.get_friends(user_a):
-        return {
-            "message": "Users are already friends",
-            "user_a": user_a,
-            "user_b": user_b
-        }
+    missing = sorted(set(participants) - social.graph.keys())
+    if missing:
+        raise HTTPException(status_code=404, detail={"message": "One or more users do not exist", "user_ids": missing})
 
-    # Persist first; update the in-memory graph only after the DB write succeeds.
-    save_friendship(user_a, user_b)
-    social.add_friendship(user_a, user_b)
+    try:
+        created = save_coorder(request.order_id, participants)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    if created:
+        for participant_id in request.participant_ids:
+            social.add_friendship(request.user_id, participant_id)
+
     return {
-        "message": "Co-order completed and friendship created",
+        "message": "Co-order completed and friendships created" if created else "Co-order already processed",
         "order_id": request.order_id,
-        "user_a": user_a,
-        "user_b": user_b
+        "user_id": request.user_id,
+        "participant_ids": request.participant_ids,
+        "already_processed": not created,
     }
 
 
