@@ -78,7 +78,9 @@ export async function getRecommendations() {
   return data.recommendations.map((recommendation) => ({
     id: recommendation.user_id,
     ...getProfile(recommendation.user_id),
+    name: recommendation.display_name || getProfile(recommendation.user_id).name,
     mutualCount: recommendation.mutual_count,
+    recommendationType: recommendation.recommendation_type || "mutual_friends",
     mutualFriends: recommendation.mutual_friends.map(
       (friendId) => getProfile(friendId).name
     ),
