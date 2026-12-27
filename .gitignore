@@ -24,3 +24,8 @@ frontend-inspection/FriendSuggest-backup/
 
 # Python test cache
 .coverage
+
+# Local databases (never commit user data)
+*.db
+*.sqlite
+*.sqlite3
