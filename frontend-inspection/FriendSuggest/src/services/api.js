@@ -3,9 +3,9 @@ const API_URL =
   import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 const profiles = {
-  1: { name: "Srisha", hostel: "Block A", cartValue: 380, threshold: 500, activeCart: false },
-  2: { name: "Ananya", hostel: "Block A", cartValue: 290, threshold: 500, activeCart: false },
-  3: { name: "Priya", hostel: "Block B", cartValue: 420, threshold: 500, activeCart: false },
+  1: { name: "Srisha", hostel: "Block A", cartValue: 180, threshold: 199, activeCart: false },
+  2: { name: "Ananya", hostel: "Block A", cartValue: 120, threshold: 199, activeCart: false },
+  3: { name: "Priya", hostel: "Block B", cartValue: 160, threshold: 199, activeCart: false },
   4: { name: "Meghana", hostel: "Block A", cartValue: 90, threshold: 199, activeCart: true },
   5: { name: "Divya", hostel: "Block B", cartValue: 140, threshold: 199, activeCart: true },
 };
