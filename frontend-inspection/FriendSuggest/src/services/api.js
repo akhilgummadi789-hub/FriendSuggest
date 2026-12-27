@@ -27,12 +27,18 @@ function getProfile(id) {
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  // Neon Managed Auth exposes the API JWT through token(), not getSession().
-  // Fetch it for each request because access tokens are short-lived.
+  // The Neon Auth session includes its short-lived API JWT. Prefer that
+  // cookie-backed session token; fall back to token() for SDK versions that
+  // do not expose it on the session object.
   try {
-    const tokenResult = await authClient.token();
-    if (tokenResult?.error) throw tokenResult.error;
-    accessToken = tokenResult?.data?.token || null;
+    const sessionResult = await authClient.getSession();
+    if (sessionResult?.error) throw sessionResult.error;
+    accessToken = sessionResult?.data?.session?.token || null;
+    if (!accessToken) {
+      const tokenResult = await authClient.token();
+      if (tokenResult?.error) throw tokenResult.error;
+      accessToken = tokenResult?.data?.token || null;
+    }
   } catch {
     accessToken = null;
   }
