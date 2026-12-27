@@ -11,6 +11,14 @@ AUTH_BASE_URL = os.getenv("NEON_AUTH_BASE_URL", "").rstrip("/")
 JWKS_URL = os.getenv("NEON_AUTH_JWKS_URL", "").strip()
 
 
+def _auth_origin() -> str:
+    """Return the JWT issuer origin from Neon Auth's full base URL."""
+    parsed = urlparse(AUTH_BASE_URL)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise RuntimeError("NEON_AUTH_BASE_URL must be a valid HTTPS URL")
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
 @lru_cache(maxsize=1)
 def _jwks_client():
     if not JWKS_URL:
@@ -31,13 +39,9 @@ def require_auth(authorization: str | None = Header(default=None)) -> dict:
         raise HTTPException(status_code=503, detail="Authentication is not configured")
 
     try:
-        parsed_auth_url = urlparse(AUTH_BASE_URL)
-        if parsed_auth_url.scheme != "https" or not parsed_auth_url.netloc:
-            raise RuntimeError("NEON_AUTH_BASE_URL must be a valid HTTPS URL")
         signing_key = _jwks_client().get_signing_key_from_jwt(token)
-        # Neon Managed Auth sets iss to the origin of its Auth URL,
-        # not the full URL path (for example, /neondb/auth).
-        issuer = f"{parsed_auth_url.scheme}://{parsed_auth_url.netloc}"
+        # Neon Managed Auth sets iss to the origin, not the full Auth URL path.
+        issuer = _auth_origin()
         claims = jwt.decode(
             token,
             signing_key.key,
