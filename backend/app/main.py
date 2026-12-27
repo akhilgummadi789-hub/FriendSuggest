@@ -104,14 +104,26 @@ def bootstrap_profile(request: ProfileBootstrapRequest, claims: dict = Depends(r
 @app.get("/recommendations/me")
 def get_my_recommendations(account: dict = Depends(current_account)):
     user_id = account["user_id"]
+    # Only recommend real registered app accounts. The graph also contains
+    # seeded algorithm-demo users, which must never appear as campus students.
+    registered = get_registered_students(user_id)
+    profiles_by_id = {student["user_id"]: student["display_name"] for student in registered}
     results = recommend_optimized(social, user_id)
     recommendations = []
     for candidate, mutual_count in results:
-        mutual_friends = get_mutual_friends(social, user_id, candidate)
+        if candidate == user_id or candidate not in profiles_by_id:
+            continue
+        mutual_friends = [
+            profiles_by_id[friend_id]
+            for friend_id in get_mutual_friends(social, user_id, candidate)
+            if friend_id in profiles_by_id
+        ]
         recommendations.append({
             "user_id": candidate,
-            "mutual_count": mutual_count,
-            "mutual_friends": mutual_friends
+            "display_name": profiles_by_id[candidate],
+            "mutual_count": len(mutual_friends),
+            "mutual_friends": mutual_friends,
+            "recommendation_type": "mutual_friends",
         })
     if not recommendations:
         recommendations = [
@@ -122,11 +134,8 @@ def get_my_recommendations(account: dict = Depends(current_account)):
                 "mutual_friends": [],
                 "recommendation_type": "new_student",
             }
-            for student in get_registered_students(user_id)
+            for student in registered
         ]
-    else:
-        for recommendation in recommendations:
-            recommendation["recommendation_type"] = "mutual_friends"
     return {"user_id": user_id, "recommendations": recommendations}
 
 
