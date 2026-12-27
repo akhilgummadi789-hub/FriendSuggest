@@ -100,21 +100,16 @@ def generate_graph(num_users, num_edges, seed=42):
 
 
 def benchmark_target(social, target_user):
-    """Measure latency, operation counts, peak memory, and equivalence."""
+    """Time each implementation once while collecting operation counters."""
+    naive_stats, optimized_stats = {}, {}
+
     start = time.perf_counter()
-    naive_result = recommend_naive(social, target_user)
+    naive_result = recommend_naive(social, target_user, naive_stats)
     naive_time = (time.perf_counter() - start) * 1000
 
     start = time.perf_counter()
-    optimized_result = recommend_optimized(social, target_user)
+    optimized_result = recommend_optimized(social, target_user, optimized_stats)
     optimized_time = (time.perf_counter() - start) * 1000
-
-    naive_stats, optimized_stats = {}, {}
-    recommend_naive(social, target_user, naive_stats)
-    recommend_optimized(social, target_user, optimized_stats)
-
-    naive_memory = measure_peak_memory(recommend_naive, social, target_user)
-    optimized_memory = measure_peak_memory(recommend_optimized, social, target_user)
 
     return {
         "naive_time_ms": naive_time,
@@ -125,8 +120,6 @@ def benchmark_target(social, target_user):
         "optimized_friendship_traversals": optimized_stats["friendship_traversals"],
         "naive_unique_candidates": naive_stats["unique_candidates"],
         "optimized_unique_candidates": optimized_stats["unique_candidates"],
-        "naive_peak_memory_kb": naive_memory,
-        "optimized_peak_memory_kb": optimized_memory,
         "results_match": naive_result == optimized_result,
     }
 
@@ -138,6 +131,13 @@ def run_benchmark(num_users, num_edges, num_targets=100, repetitions=5):
     target_users = rng.sample(list(social.graph), min(num_targets, num_users))
     samples = [benchmark_target(social, target) for _ in range(repetitions) for target in target_users]
 
+    # Peak allocation is measured once on a representative sampled target per
+    # algorithm. Repeating tracemalloc for all 500 timing trials materially
+    # distorts latency and makes the largest assignment graph unnecessarily slow.
+    memory_target = target_users[0]
+    naive_peak_memory_kb = measure_peak_memory(recommend_naive, social, memory_target)
+    optimized_peak_memory_kb = measure_peak_memory(recommend_optimized, social, memory_target)
+
     def avg(key):
         return statistics.mean(item[key] for item in samples)
 
@@ -148,6 +148,8 @@ def run_benchmark(num_users, num_edges, num_targets=100, repetitions=5):
         "targets_per_repetition": len(target_users),
         "repetitions": repetitions,
         "total_runs": len(samples),
+        "peak_memory_sample_targets": 1,
+        "peak_memory_method": "tracemalloc on first sampled target; timing excludes memory tracing",
         "naive_avg_ms": avg("naive_time_ms"),
         "optimized_avg_ms": avg("optimized_time_ms"),
         "naive_avg_users_examined": avg("naive_users_examined"),
@@ -156,7 +158,7 @@ def run_benchmark(num_users, num_edges, num_targets=100, repetitions=5):
         "optimized_avg_friendship_traversals": avg("optimized_friendship_traversals"),
         "naive_avg_unique_candidates": avg("naive_unique_candidates"),
         "optimized_avg_unique_candidates": avg("optimized_unique_candidates"),
-        "naive_avg_peak_memory_kb": avg("naive_peak_memory_kb"),
-        "optimized_avg_peak_memory_kb": avg("optimized_peak_memory_kb"),
+        "naive_peak_memory_kb": naive_peak_memory_kb,
+        "optimized_peak_memory_kb": optimized_peak_memory_kb,
         "results_match": all(item["results_match"] for item in samples),
     }
