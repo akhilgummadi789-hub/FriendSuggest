@@ -85,7 +85,7 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
                 <p>
                   Cart Value: ₹{user.cartValue}
                 </p>
-                <p>₹{Math.max(0, user.threshold - user.cartValue)} short of the ₹{user.threshold} minimum
+                <p>₹{Math.max(0, user.threshold - user.cartValue)} short of the illustrative ₹{user.threshold} minimum
                 </p>
 
                 <span
