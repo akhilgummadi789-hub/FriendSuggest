@@ -45,11 +45,14 @@ def create_or_get_account(auth_subject: str, display_name: str, invitation_code:
             return {"user_id": existing[0], "display_name": existing[1]}
 
         code_hash = _hash_invite(invitation_code)
-        invite = connection.execute(
-            f"SELECT code_hash FROM invitation_codes WHERE code_hash = {placeholder} AND used_at IS NULL",
+        # Claim the invitation atomically. The conditional UPDATE serializes
+        # competing PostgreSQL/SQLite writers; a loser cannot create an account.
+        claimed = connection.execute(
+            f"UPDATE invitation_codes SET used_at = CURRENT_TIMESTAMP "
+            f"WHERE code_hash = {placeholder} AND used_at IS NULL",
             (code_hash,),
-        ).fetchone()
-        if not invite:
+        )
+        if claimed.rowcount != 1:
             raise ValueError("Invitation code is invalid or already used")
 
         # Allocate a fresh ID; seeded demo identities are never reassigned.
@@ -64,10 +67,6 @@ def create_or_get_account(auth_subject: str, display_name: str, invitation_code:
         connection.execute(
             f"INSERT INTO app_accounts (auth_subject, user_id, display_name) VALUES ({placeholder}, {placeholder}, {placeholder})",
             (auth_subject, user_id, name),
-        )
-        connection.execute(
-            f"UPDATE invitation_codes SET used_at = CURRENT_TIMESTAMP WHERE code_hash = {placeholder}",
-            (code_hash,),
         )
         return {"user_id": user_id, "display_name": name}
 
