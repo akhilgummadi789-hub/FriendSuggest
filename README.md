@@ -47,7 +47,7 @@ This is a two-hop recommendation, not a claim that every recommended person is a
 - **Authentication:** Neon Managed Auth (Better Auth) issuing JWTs; backend verifies signatures against the branch JWKS.
 - **Hosting:** Vercel frontend and Render API.
 
-Protected API routes validate a bearer JWT and map its subject to an application account. The `/me/profile` onboarding endpoint requires a valid invitation code. Do not expose auth tokens, database URLs, or invitation codes in source control or public logs.
+Protected API routes validate a bearer JWT and map its subject to an application account. The admin-only `POST /admin/invitations` endpoint additionally requires the `ADMIN_INVITE_SECRET` environment variable in the `X-Admin-Secret` request header; it returns a raw one-time code once, while only its SHA-256 hash is stored. The `/me/profile` onboarding endpoint requires a valid invitation code. Do not expose auth tokens, database URLs, or invitation codes in source control or public logs.
 
 ## Local development
 
@@ -71,7 +71,7 @@ pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --app-dir backend
 ```
 
-The API uses SQLite by default for local development. Set `DATABASE_URL` to use PostgreSQL. To exercise authenticated routes locally, configure `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` for a dedicated Neon Auth branch.
+Set `ADMIN_INVITE_SECRET` to a long random secret on the backend before using the admin invitation endpoint. Keep it private and never commit it. To issue a code, send `POST /admin/invitations` with the `X-Admin-Secret` header; copy the returned code immediately because it cannot be retrieved later. The API uses SQLite by default for local development. Set `DATABASE_URL` to use PostgreSQL. To exercise authenticated routes locally, configure `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` for a dedicated Neon Auth branch.
 
 ### Frontend
 
@@ -103,6 +103,7 @@ Open the Vite URL printed in the terminal (normally http://localhost:5173). Add 
 | GET | `/benchmark` | Public | Prepared benchmark datasets |
 | GET | `/me` | Authenticated + onboarded | Current application profile |
 | POST | `/me/profile` | Authenticated | Create profile using invitation code |
+| POST | `/admin/invitations` | Admin secret required | Issue a one-time invitation code |
 | GET | `/users` | Authenticated + onboarded | List campus user IDs |
 | GET | `/users/me/friends` | Authenticated + onboarded | Current user's direct friends |
 | GET | `/recommendations/me` | Authenticated + onboarded | Two-hop recommendations |
