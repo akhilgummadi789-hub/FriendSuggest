@@ -10,7 +10,7 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
     let active = true;
     setLoading(true);
     setError("");
-    getRecommendations(1)
+    getRecommendations()
       .then((data) => { if (active) setUsers(data); })
       .catch((err) => { if (active) setError(err.message); })
       .finally(() => { if (active) setLoading(false); });
