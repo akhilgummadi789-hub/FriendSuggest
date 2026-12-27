@@ -1,50 +1,53 @@
 # FriendSuggest
 
-**Turn small campus baskets into shared orders—and discover people through your existing social graph.**
+**Discover campus connections through mutual friends and coordinate simulated group orders.**
 
-FriendSuggest is a campus-focused prototype that combines two ideas:
-1. A social-graph recommendation engine that suggests people reachable through mutual friends.
-2. A simulated group-order flow that demonstrates how students can pool small baskets to reach an illustrative delivery minimum.
+FriendSuggest is a campus-focused prototype with:
+- A two-hop social-graph recommendation engine that ranks candidates by mutual friends.
+- A simulated co-order flow that demonstrates how small baskets can be combined.
+- Managed email/password authentication, email OTP verification, and invitation-code-gated campus profiles.
 
-> **Prototype scope:** Orders are simulated. FriendSuggest does not connect to Blinkit, Zepto, a payment processor, or a retailer. The ₹199 minimum and cart values are illustrative demo data, not a claim about any retailer's current policy. Actual minimums, fees, and availability vary by platform and location.
+> **Prototype scope:** Orders are simulated. The app does not connect to a retailer, payment processor, inventory system, or delivery service. Cart values and thresholds are illustrative demo data.
 
-## Live demo
+## Preview and API
 
-- Frontend: https://friend-suggest-psi.vercel.app/
-- Backend API: https://friendsuggest-api.onrender.com/
-- Interactive API docs: https://friendsuggest-api.onrender.com/docs
+- Frontend preview: https://friend-suggest-git-feat-neon-auth-foundation-avengers-bac1.vercel.app/
+- Test API: https://friendsuggest-auth-test.onrender.com/
+- API docs: https://friendsuggest-auth-test.onrender.com/docs
+- Pull request: https://github.com/akhilgummadi789-hub/FriendSuggest/pull/6
 
-## What the app demonstrates
+The preview uses an isolated Neon Auth configuration and test database. It is not the production deployment.
 
-- **Dashboard:** campus basket overview and illustrative minimum progress.
-- **Recommendations:** second-degree candidates ranked by the number of mutual friends, with the mutual connections shown.
-- **Split & Connect:** select eligible sample carts, calculate the combined basket, and complete a simulated co-order.
-- **Benchmark:** compare the naive and optimized recommendation approaches across prepared graph sizes.
+## Features
 
-The current demo uses six seeded users. The signed-in user is represented by sample user ID `1`; authentication and user-managed profiles are not part of this prototype.
+- **Authentication:** email/password sign-up and sign-in using Neon Managed Auth; email OTP verification is required for new accounts.
+- **Campus onboarding:** verified accounts must provide a valid invitation code before accessing protected campus features.
+- **Recommendations:** second-degree candidates ranked by mutual-friend count, with mutual connections displayed.
+- **Split & Connect:** select sample carts and complete a simulated co-order.
+- **Benchmark:** compare prepared naive and optimized recommendation datasets.
+
+The demo includes seeded campus users and illustrative cart data. User account identity is mapped to an application profile after invitation-code validation.
 
 ## Recommendation logic
 
-Friendships form an undirected graph. For a target user, the optimized recommender:
-
+Friendships form an undirected graph. For a signed-in user, the optimized recommender:
 1. Visits each direct friend.
-2. Visits each direct friend's neighbors (two-hop traversal).
-3. Excludes the target user and all existing direct friends.
-4. Counts how many distinct mutual-friend paths lead to each remaining candidate.
+2. Visits each direct friend's neighbors.
+3. Excludes the signed-in user and existing direct friends.
+4. Counts mutual friends for each remaining candidate.
 5. Sorts by mutual-friend count descending, then user ID ascending.
 
-This is a **two-hop recommendation**, not a claim that every recommended person is a verified friend or that the graph captures all campus relationships.
-
-For a target user with degree (d), the traversal work is proportional to the adjacency entries visited from their direct friends (approximately the sum of their friends' degrees), followed by sorting the unique candidates. This is generally more targeted than scanning every user in the graph.
+This is a two-hop recommendation, not a claim that every recommended person is a verified friend or that the graph captures all campus relationships.
 
 ## Architecture
 
-- **Frontend:** React, Vite, Recharts, and lucide-react.
-- **Backend:** FastAPI and Pydantic.
-- **Persistence:** PostgreSQL when `DATABASE_URL` is configured; SQLite for local development.
-- **Hosting:** Vercel frontend, Render API, Neon PostgreSQL.
+- **Frontend:** React, Vite, Recharts, lucide-react, Neon Auth client.
+- **Backend:** FastAPI, Pydantic, PyJWT.
+- **Database:** Neon PostgreSQL in hosted environments; SQLite is available for local development.
+- **Authentication:** Neon Managed Auth (Better Auth) issuing JWTs; backend verifies signatures against the branch JWKS.
+- **Hosting:** Vercel frontend and Render API.
 
-The backend loads users and friendship edges from the database into an in-memory graph at startup. A successful simulated co-order writes the friendship to the database before updating the in-memory graph.
+Protected API routes validate a bearer JWT and map its subject to an application account. The `/me/profile` onboarding endpoint requires a valid invitation code. Do not expose auth tokens, database URLs, or invitation codes in source control or public logs.
 
 ## Local development
 
@@ -53,7 +56,7 @@ The backend loads users and friendship edges from the database into an in-memory
 - Python 3.10+
 - Node.js and npm
 
-### 1. Start the API
+### Backend
 
 From the repository root:
 
@@ -68,21 +71,20 @@ pip install -r requirements.txt
 python -m uvicorn app.main:app --reload --app-dir backend
 ```
 
-The local API uses SQLite by default and creates `backend/friendsuggest.db`. To use PostgreSQL, set `DATABASE_URL` in your environment before starting the API.
+The API uses SQLite by default for local development. Set `DATABASE_URL` to use PostgreSQL. To exercise authenticated routes locally, configure `NEON_AUTH_BASE_URL` and `NEON_AUTH_JWKS_URL` for a dedicated Neon Auth branch.
 
-### 2. Start the frontend
-
-In a second terminal:
+### Frontend
 
 ```bash
 cd frontend-inspection/FriendSuggest
 npm install
 ```
 
-Create `.env.local` if you want to point the frontend at a non-default API:
+Create `.env.local` with the appropriate development endpoints:
 
 ```env
 VITE_API_URL=http://127.0.0.1:8000
+VITE_NEON_AUTH_URL=https://YOUR-NEON-AUTH-INSTANCE/neondb/auth
 ```
 
 Then run:
@@ -91,76 +93,46 @@ Then run:
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally http://localhost:5173).
-
-### 3. Production configuration
-
-The deployed frontend needs `VITE_API_URL=https://friendsuggest-api.onrender.com` in its Vercel Production environment. The Render API needs `DATABASE_URL` configured with a least-privilege application database role. Never commit database credentials or place them in frontend environment variables.
+Open the Vite URL printed in the terminal (normally http://localhost:5173). Add local and deployed preview origins to the Neon Auth trusted origins and backend CORS allowlist as appropriate.
 
 ## API reference
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/` | API health response |
-| GET | `/users` | List user IDs |
-| GET | `/users/{user_id}/friends` | List a user's direct friends |
-| GET | `/recommendations/{user_id}` | Ranked two-hop recommendations and mutual friends |
-| POST | `/coorders/complete` | Record a simulated co-order friendship |
-| GET | `/benchmark` | Return prepared benchmark datasets |
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| GET | `/` | Public | API health |
+| GET | `/benchmark` | Public | Prepared benchmark datasets |
+| GET | `/me` | Authenticated + onboarded | Current application profile |
+| POST | `/me/profile` | Authenticated | Create profile using invitation code |
+| GET | `/users` | Authenticated + onboarded | List campus user IDs |
+| GET | `/users/me/friends` | Authenticated + onboarded | Current user's direct friends |
+| GET | `/recommendations/me` | Authenticated + onboarded | Two-hop recommendations |
+| POST | `/coorders/complete` | Authenticated + onboarded | Record a simulated co-order |
 
-Example recommendation request:
+Protected routes require `Authorization: Bearer <Neon Auth JWT>`. The backend validates the token signature using the configured JWKS endpoint and checks its issuer and required claims.
 
-```bash
-curl http://127.0.0.1:8000/recommendations/1
-```
+## Tests
 
-Example co-order request (simulation only):
-
-```bash
-curl -X POST http://127.0.0.1:8000/coorders/complete \
-  -H "Content-Type: application/json" \
-  -d '{"user_a":1,"user_b":4,"order_id":"DEMO-ORDER-001"}'
-```
-
-A co-order request currently records a friendship edge; it is not a retailer order, payment, delivery booking, or independently verified transaction. Do not send production requests merely to test the API, because successful requests change the persistent social graph.
-
-## Testing and benchmark interpretation
-
-Backend tests are located in `backend/tests`. Run them from the repository root:
+Run backend tests from the repository root:
 
 ```bash
 python -m pytest -q
 ```
 
-The benchmark screen visualizes prepared results in `backend/benchmark_results.json`; it is a reproducible comparison dataset, not live production telemetry. Reported execution times depend on the machine and benchmark setup. The optimized algorithm's correctness should be checked against the naive implementation for each generated dataset.
+The benchmark screen visualizes prepared data in `backend/benchmark_results.json`; it is not live production telemetry. Execution times depend on the machine and benchmark setup.
 
-## Current limitations
+## Security and demo limitations
 
-- No authentication, authorization, or account recovery.
-- Sample profiles, cart amounts, and active-cart availability are static frontend demo data.
-- Co-order completion is simulated; there is no retailer, payment, inventory, or delivery integration.
-- The API currently treats a successful co-order submission as the event that creates a friendship. The `order_id` is returned for traceability but is not backed by a persisted order ledger or idempotency constraint.
-- The backend graph is loaded at process startup. If multiple API instances are introduced, graph refresh/consistency needs a deliberate strategy.
-- The app is a prototype, not a production marketplace. Add authentication, authorization, order persistence/idempotency, validation, observability, and privacy controls before real users or real transactions.
+- Use separate Neon branches, database roles, and environment variables for test and production.
+- Never commit credentials, JWTs, OTPs, or invitation codes.
+- Invitation codes gate campus profile creation; distribute them only to intended participants.
+- Co-order completion is simulated. It is not a retailer order, payment, delivery booking, or independently verified transaction.
+- Sample profiles and cart values are illustrative.
+- Before real-world launch, add operational monitoring, abuse controls, privacy review, account recovery review, and a persisted order model with clear business rules.
 
-## Suggested demo walkthrough
+## Suggested evaluator walkthrough
 
-1. Open the Dashboard and explain the illustrative basket threshold.
-2. Open Recommendations and explain why candidates are second-degree connections.
-3. Point out the mutual-friend count and names that justify the ranking.
-4. Select an active sample cart and open Split & Connect.
-5. Explain how the combined basket changes the threshold progress.
-6. Complete the simulated co-order only when you intend to demonstrate a real graph update in the demo database.
-7. Open Benchmark and explain both execution time and traversal-work comparisons.
-
-## Repository layout
-
-```text
-backend/
-  app/                 FastAPI routes and graph algorithms
-  database.py          PostgreSQL / SQLite persistence
-  tests/               Backend tests
-  benchmark_results.json
-frontend-inspection/
-  FriendSuggest/       React + Vite frontend
-```
+1. Create an account and complete email OTP verification.
+2. Complete campus onboarding with an issued invitation code.
+3. Open Recommendations and explain the two-hop mutual-friend ranking.
+4. Demonstrate the sample cart combination and clearly state that the order is simulated.
+5. Open Benchmark and explain the naive-versus-optimized comparison.
