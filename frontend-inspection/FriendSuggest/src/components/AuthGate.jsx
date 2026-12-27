@@ -17,6 +17,7 @@ export default function AuthGate({ children }) {
 
   async function refreshSession() {
     const result = await authClient.getSession();
+    if (result?.error) throw result.error;
     const current = result?.data?.session ? result.data : null;
     setSession(current);
     if (!current) {
@@ -24,9 +25,13 @@ export default function AuthGate({ children }) {
       setStage("auth");
       return;
     }
-    const token = current.session?.token;
+
+    const tokenResult = await authClient.token();
+    if (tokenResult?.error) throw tokenResult.error;
+    const token = tokenResult?.data?.token;
     if (!token) throw new Error("Could not obtain an API access token.");
     setAccessToken(token);
+
     try {
       const me = await apiRequest("/me");
       setProfile(me);
@@ -37,56 +42,51 @@ export default function AuthGate({ children }) {
     }
   }
 
- useEffect(() => {
-  let active = true;
+  useEffect(() => {
+    let active = true;
 
-  async function initializeSession() {
-    try {
-      const result = await authClient.getSession();
-      if (!active) return;
-
-      const current = result?.data?.session ? result.data : null;
-      setSession(current);
-
-      if (!current) {
-        setAccessToken(null);
-        setStage("auth");
-        return;
-      }
-
-      const token = current.session?.token;
-      if (!token) {
-        throw new Error("Could not obtain an API access token.");
-      }
-
-      setAccessToken(token);
-
+    async function initializeSession() {
       try {
-        const me = await apiRequest("/me");
+        const result = await authClient.getSession();
+        if (result?.error) throw result.error;
         if (!active) return;
-        setProfile(me);
-        setStage("ready");
+
+        const current = result?.data?.session ? result.data : null;
+        setSession(current);
+
+        if (!current) {
+          setAccessToken(null);
+          setStage("auth");
+          return;
+        }
+
+        const tokenResult = await authClient.token();
+        if (tokenResult?.error) throw tokenResult.error;
+        const token = tokenResult?.data?.token;
+        if (!token) throw new Error("Could not obtain an API access token.");
+        if (!active) return;
+        setAccessToken(token);
+
+        try {
+          const me = await apiRequest("/me");
+          if (!active) return;
+          setProfile(me);
+          setStage("ready");
+        } catch (err) {
+          if (!active) return;
+          if (err.status === 403) setStage("profile");
+          else throw err;
+        }
       } catch (err) {
         if (!active) return;
-        if (err.status === 403) {
-          setStage("profile");
-        } else {
-          throw err;
-        }
+        setError(err.message || "Unable to restore your session.");
+        setStage("auth");
       }
-    } catch (err) {
-      if (!active) return;
-      setError(err.message || "Unable to restore your session.");
-      setStage("auth");
     }
-  }
 
-  initializeSession();
-
-  return () => {
-    active = false;
-  };
-}, []);
+    initializeSession();
+    return () => { active = false; };
+  }, []);
 
   async function submitAuth(event) {
     event.preventDefault();
@@ -132,7 +132,10 @@ export default function AuthGate({ children }) {
       const created = await apiRequest("/me/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ display_name: name || session?.user?.name || "Campus student", invitation_code: invite }),
+        body: JSON.stringify({
+          display_name: name || session?.user?.name || "Campus student",
+          invitation_code: invite,
+        }),
       });
       setProfile(created);
       setStage("ready");
@@ -144,11 +147,16 @@ export default function AuthGate({ children }) {
   }
 
   async function signOut() {
-    await authClient.signOut();
-    setAccessToken(null);
-    setSession(null);
-    setProfile(null);
-    setStage("auth");
+    try {
+      const result = await authClient.signOut();
+      if (result?.error) throw result.error;
+      setAccessToken(null);
+      setSession(null);
+      setProfile(null);
+      setStage("auth");
+    } catch (err) {
+      setError(err.message || "Unable to sign out. Please try again.");
+    }
   }
 
   if (stage === "loading") return <div className="auth-screen">Restoring your session…</div>;
