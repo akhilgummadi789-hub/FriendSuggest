@@ -62,6 +62,10 @@ def test_valid_neon_token_without_audience_is_accepted(sign):
     assert auth.require_auth(sign())["sub"] == "user-1"
 
 
+def test_valid_neon_token_with_audience_claim_is_accepted(sign):
+    assert auth.require_auth(sign(aud="some-audience"))["sub"] == "user-1"
+
+
 @pytest.mark.parametrize(
     "overrides",
     [
