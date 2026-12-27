@@ -2,3 +2,4 @@ fastapi==0.168.5
 uvicorn==0.58.0
 pydantic==2.14.4
 psycopg[binary]==3.2.10
+PyJWT[crypto]==2.10.1
