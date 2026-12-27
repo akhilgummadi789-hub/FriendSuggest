@@ -58,7 +58,7 @@ Run the benchmark from the `backend` directory:
 python run_all_benchmarks.py
 ```
 
-The script builds one graph per dataset, samples 100 target users (or all users if the graph is smaller), and repeats the same target sample five times. It measures algorithm latency separately from statistics collection and peak-memory measurement. Results are written to `backend/benchmark_results.json`.
+The script builds one graph per dataset, samples 100 target users (or all users if the graph is smaller), and repeats the same target sample five times. Each timing trial collects its operation counters in the same call, avoiding extra untimed full-graph scans. Peak additional memory is measured separately with `tracemalloc` on the first sampled target for each algorithm; latency measurements are not run under memory tracing. Results are written to `backend/benchmark_results.json`.
 
 ### Graph model
 
@@ -75,7 +75,7 @@ Metric definitions:
 - **Adjacency entries examined / friendship traversals:** number of adjacency entries inspected by the optimized two-hop traversal.
 - **Friendship checks (naive):** estimated set-intersection probes, using the smaller set size for each eligible candidate.
 - **Unique candidates:** distinct non-friend candidates with at least one mutual friend.
-- **Peak additional Python memory:** tracemalloc peak during one algorithm call; it excludes the already-built graph and is not total process memory.
+- **Peak additional Python memory:** tracemalloc peak during one representative sampled-target call per algorithm and dataset; it excludes the already-built graph and is not total process memory. This memory sample is separate from the repeated latency trials.
 - **Results match:** whether both implementations return identical ordered `(user_id, mutual_count)` pairs.
 
 ## Tests
