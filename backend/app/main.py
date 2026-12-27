@@ -103,6 +103,28 @@ def bootstrap_profile(request: ProfileBootstrapRequest, claims: dict = Depends(r
     return account
 
 
+@app.get("/demo/users")
+def get_demo_users():
+    """Public synthetic/demo graph IDs for the assignment walkthrough."""
+    return {"users": sorted(social.graph.keys())}
+
+
+@app.get("/demo/recommendations/{user_id}")
+def get_demo_recommendations(user_id: int):
+    """Run the real two-hop recommender against a demo graph user."""
+    if user_id not in social.graph:
+        raise HTTPException(status_code=404, detail="Demo user not found")
+    results = recommend_optimized(social, user_id)
+    return {
+        "user_id": user_id,
+        "algorithm": "two-hop BFS + mutual-friend count",
+        "recommendations": [
+            {"user_id": candidate, "mutual_count": mutual_count}
+            for candidate, mutual_count in results
+        ],
+    }
+
+
 @app.get("/recommendations/me")
 def get_my_recommendations(account: dict = Depends(current_account)):
     user_id = account["user_id"]
