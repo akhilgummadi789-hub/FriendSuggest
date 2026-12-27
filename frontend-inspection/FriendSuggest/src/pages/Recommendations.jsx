@@ -61,15 +61,19 @@ function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
                 <div className="mutual-info">
                   {user.recommendationType === "new_student" ? <><h3>New student to discover</h3><p>No mutual connections yet</p></> : <><h3>{user.mutualCount} Mutual Friends</h3><p>{user.mutualFriends.join(", ")}</p></>}
                 </div>
-                <div className="cart-info">
-                  <p>Hostel: {user.hostel}</p>
-                  <p>Cart Value: ₹{user.cartValue}</p>
-                  <p>₹{Math.max(0, user.threshold - user.cartValue)} short of the illustrative ₹{user.threshold} minimum</p>
-                  <span className={user.activeCart ? "status active-status" : "status inactive-status"}>
-                    {user.activeCart ? "Active Cart" : "No Active Cart"}
-                  </span>
-                </div>
-                {user.recommendationType === "new_student" ? <span className="status inactive-status">No active cart</span> : user.activeCart ? (
+                {user.recommendationType === "new_student" ? (
+                  <p className="cart-info">This student has joined FriendSuggest. Their cart and profile details are not available yet.</p>
+                ) : (
+                  <div className="cart-info">
+                    <p>Hostel: {user.hostel}</p>
+                    <p>Cart Value: ₹{user.cartValue}</p>
+                    <p>₹{Math.max(0, user.threshold - user.cartValue)} short of the illustrative ₹{user.threshold} minimum</p>
+                    <span className={user.activeCart ? "status active-status" : "status inactive-status"}>
+                      {user.activeCart ? "Active Cart" : "No Active Cart"}
+                    </span>
+                  </div>
+                )}
+                {user.recommendationType === "new_student" ? <span className="status inactive-status">Connection requests coming soon</span> : user.activeCart ? (
                   <button className={isSelected ? "join-btn selected-btn" : "join-btn"}
                     onClick={() => handleJoin(user)}>{isSelected ? "Remove" : "Join Cart"}</button>
                 ) : <button className="join-btn disabled-btn" disabled>Unavailable</button>}
