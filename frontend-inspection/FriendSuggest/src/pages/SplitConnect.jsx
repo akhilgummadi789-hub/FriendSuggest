@@ -78,7 +78,7 @@ function SplitConnect({
       <div className="page-header">
         <div>
           <h1>Split & Connect</h1>
-          <p>Pool your baskets to reach the example store minimum together.</p>
+          <p>Pool small campus baskets to reach the illustrative ₹{currentUser.threshold} minimum together.</p>
         </div>
       </div>
 
@@ -116,6 +116,11 @@ function SplitConnect({
         <div className="order-summary">
 
           <div>
+            <span>Illustrative Minimum</span>
+            <strong>₹{currentUser.threshold}</strong>
+          </div>
+
+          <div>
             <span>Total Members</span>
             <strong>{totalMembers}</strong>
           </div>
@@ -126,6 +131,12 @@ function SplitConnect({
           </div>
 
         </div>
+
+        <p className="order-message">
+          {combinedValue >= currentUser.threshold
+            ? "Combined basket reaches the illustrative minimum."
+            : `Add ₹${currentUser.threshold - combinedValue} more to reach the illustrative minimum.`}
+        </p>
 
         <button
           className="complete-btn"
