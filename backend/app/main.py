@@ -1,8 +1,11 @@
 import json
+import os
 import re
+import secrets
+import hmac
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
 
@@ -10,7 +13,7 @@ from app.optimized import recommend_optimized
 from app.recommendations import get_mutual_friends
 from database import initialize_database, load_graph, save_coorder
 from app.auth import require_auth
-from app.accounts import create_or_get_account, get_account
+from app.accounts import create_or_get_account, get_account, create_invitation
 
 
 class CoOrderRequest(BaseModel):
@@ -70,6 +73,17 @@ def current_account(claims: dict = Depends(require_auth)):
     if not account:
         raise HTTPException(status_code=403, detail="Complete your invited campus profile first")
     return account
+
+
+@app.post("/admin/invitations")
+def issue_invitation(x_admin_secret: str | None = Header(default=None)):
+    """Issue a one-time invitation. Protect this endpoint with an out-of-band admin secret."""
+    configured_secret = os.getenv("ADMIN_INVITE_SECRET", "")
+    if not configured_secret:
+        raise HTTPException(status_code=503, detail="Invitation administration is not configured")
+    if not x_admin_secret or not hmac.compare_digest(x_admin_secret, configured_secret):
+        raise HTTPException(status_code=403, detail="Admin access denied")
+    return {"invitation_code": create_invitation(), "uses": 1}
 
 
 @app.get("/me")
