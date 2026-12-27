@@ -13,7 +13,7 @@ from app.optimized import recommend_optimized
 from app.recommendations import get_mutual_friends
 from database import initialize_database, load_graph, save_coorder
 from app.auth import require_auth
-from app.accounts import create_or_get_account, get_account, create_invitation
+from app.accounts import create_or_get_account, get_account, get_registered_students, create_invitation
 
 
 class CoOrderRequest(BaseModel):
@@ -113,6 +113,20 @@ def get_my_recommendations(account: dict = Depends(current_account)):
             "mutual_count": mutual_count,
             "mutual_friends": mutual_friends
         })
+    if not recommendations:
+        recommendations = [
+            {
+                "user_id": student["user_id"],
+                "display_name": student["display_name"],
+                "mutual_count": 0,
+                "mutual_friends": [],
+                "recommendation_type": "new_student",
+            }
+            for student in get_registered_students(user_id)
+        ]
+    else:
+        for recommendation in recommendations:
+            recommendation["recommendation_type"] = "mutual_friends"
     return {"user_id": user_id, "recommendations": recommendations}
 
 
