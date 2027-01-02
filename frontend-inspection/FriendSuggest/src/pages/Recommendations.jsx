@@ -2,74 +2,24 @@ import { useEffect, useState } from "react";
 import { getRecommendations } from "../services/api";
 
 function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    getRecommendations(1)
-      .then((data) => { if (active) setUsers(data); })
-      .catch((err) => { if (active) setError(err.message); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [refreshKey]);
-
-  function handleJoin(user) {
-    setSelectedUsers((previous) => previous.some((item) => item.id === user.id)
-      ? previous.filter((item) => item.id !== user.id)
-      : [...previous, user]);
-  }
-
-  if (loading) return <div className="page" aria-live="polite">Loading recommendations...</div>;
-  if (error) return <div className="page"><h1>Friend Recommendations</h1><p role="alert">{error}</p><button className="join-btn" onClick={() => window.location.reload()}>Retry</button></div>;
-
-  return (
-    <div className="page">
-      <div className="page-header">
-        <div><h1>Friend Recommendations</h1><p>Find campus friends to combine grocery and daily-essentials orders.</p></div>
-      </div>
-      {users.length === 0 ? (
-        <p className="empty-message">No second-degree recommendations are available yet.</p>
-      ) : (
-        <div className="recommendation-list">
-          {users.map((user) => {
-            const isSelected = selectedUsers.some((item) => item.id === user.id);
-            return (
-              <div className="recommendation-card" key={user.id}>
-                <div className="user-info">
-                  <div className="user-avatar">{user.name.charAt(0)}</div>
-                  <div><h2>{user.name}</h2><p>User ID: {user.id}</p></div>
-                </div>
-                <div className="mutual-info">
-                  <h3>{user.mutualCount} Mutual Friends</h3>
-                  <p>{user.mutualFriends.join(", ")}</p>
-                </div>
-                <div className="cart-info">
-                  <p>Hostel: {user.hostel}</p>
-                  <p>Cart Value: ₹{user.cartValue}</p>
-                  <p>₹{Math.max(0, user.threshold - user.cartValue)} short of the illustrative ₹{user.threshold} minimum</p>
-                  <span className={user.activeCart ? "status active-status" : "status inactive-status"}>
-                    {user.activeCart ? "Active Cart" : "No Active Cart"}
-                  </span>
-                </div>
-                {user.activeCart ? (
-                  <button className={isSelected ? "join-btn selected-btn" : "join-btn"}
-                    onClick={() => handleJoin(user)}>{isSelected ? "Remove" : "Join Cart"}</button>
-                ) : <button className="join-btn disabled-btn" disabled>Unavailable</button>}
-              </div>
-            );
-          })}
-        </div>
-      )}
-      <div className="selection-summary">
-        <h3>Selected Friends: {selectedUsers.length}</h3>
-        <p>Select active carts, then complete the simulated group order once the combined basket reaches the illustrative minimum.</p>
-      </div>
-    </div>
-  );
+  const [users,setUsers]=useState([]); const [loading,setLoading]=useState(true); const [error,setError]=useState("");
+  useEffect(()=>{let active=true;setLoading(true);setError("");getRecommendations(1).then(data=>{if(active)setUsers(data)}).catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[refreshKey]);
+  function toggle(user){setSelectedUsers(previous=>previous.some(item=>item.id===user.id)?previous.filter(item=>item.id!==user.id):[...previous,user])}
+  if(loading)return <div className="page" aria-live="polite">Finding your campus connections…</div>;
+  if(error)return <div className="page"><h1>People to order with</h1><p role="alert">{error}</p><button className="join-btn" onClick={()=>window.location.reload()}>Retry</button></div>;
+  return <div className="page">
+    <div className="page-header"><div><h1>People to order with</h1><p>People with more mutual friends appear first. Choose active carts to build one shared basket.</p></div></div>
+    <div className="notice">Ranked by mutual-friend count from the recommendation graph. Cart values, hostel labels and sample items are illustrative demo data.</div>
+    {users.length===0?<p className="empty-message">No second-degree recommendations are available for this account yet.</p>:<div className="recommendation-list">{users.map(user=>{
+      const chosen=selectedUsers.some(item=>item.id===user.id);
+      return <article className="recommendation-card" key={user.id}>
+        <div className="user-info"><div className="user-avatar">{user.name.charAt(0)}</div><div><h2>{user.name}</h2><p>{user.hostel} · Member #{user.id}</p></div></div>
+        <div className="mutual-info"><h3>{user.mutualCount} mutual {user.mutualCount===1?"friend":"friends"}</h3><p>{user.mutualFriends.length?"Through "+user.mutualFriends.join(", "):"No mutual names available"}</p></div>
+        <div className="cart-info"><p>Sample cart · ₹{user.cartValue}</p><span className={user.activeCart?"status active-status":"status inactive-status"}>{user.activeCart?"Open to group order":"No open cart"}</span></div>
+        {user.activeCart?<button className={chosen?"join-btn selected-btn":"join-btn"} onClick={()=>toggle(user)}>{chosen?"Remove from group":"Add to group"}</button>:<button className="join-btn disabled-btn" disabled>Not available</button>}
+      </article>
+    })}</div>}
+    <div className="selection-summary"><h3>{selectedUsers.length} people selected</h3><p>Selected sample cart value: ₹{selectedUsers.reduce((sum,user)=>sum+user.cartValue,0).toLocaleString("en-IN")}. Continue to Split & Connect to review the combined basket.</p></div>
+  </div>;
 }
-
 export default Recommendations;
