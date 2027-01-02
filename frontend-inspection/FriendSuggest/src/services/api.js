@@ -11,13 +11,30 @@ const profiles = {
   6: { name: "Varun", hostel: "Block A", cartValue: 110, threshold: 199, activeCart: true, items: [{name:"Idli",qty:2,price:30},{name:"Filter coffee",qty:1,price:50}] },
 };
 
+const COMPLETED_CARTS_KEY = "friendsuggest.completedCartUserIds";
+
+function getCompletedCartIds() {
+  try {
+    return JSON.parse(localStorage.getItem(COMPLETED_CARTS_KEY) || "[]");
+  } catch {
+    return [];
+  }
+}
+
+export function clearCompletedCarts(userIds) {
+  const completed = new Set(getCompletedCartIds());
+  userIds.forEach((id) => completed.add(id));
+  localStorage.setItem(COMPLETED_CARTS_KEY, JSON.stringify([...completed]));
+}
+
 function getProfile(id) {
   const profile = profiles[id] || {};
+  const cartCompleted = getCompletedCartIds().includes(id);
   return {
     id, name: profile.name || `Campus member ${id}`,
     hostel: profile.hostel || "Hostel not specified",
-    cartValue: profile.cartValue ?? 0, threshold: profile.threshold ?? 199,
-    activeCart: profile.activeCart ?? false, items: profile.items || [],
+    cartValue: cartCompleted ? 0 : (profile.cartValue ?? 0), threshold: profile.threshold ?? 199,
+    activeCart: cartCompleted ? false : (profile.activeCart ?? false), items: cartCompleted ? [] : (profile.items || []),
   };
 }
 
