@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getUsers, completeCoOrder } from "../services/api";
+import { getUsers, completeCoOrder, clearCompletedCarts } from "../services/api";
 
 function SplitConnect({selectedUsers,setSelectedUsers,onOrderComplete}) {
   const [currentUser,setCurrentUser]=useState(null); const [loadError,setLoadError]=useState(""); const [message,setMessage]=useState(""); const [loading,setLoading]=useState(false);
