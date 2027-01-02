@@ -3,11 +3,12 @@ const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 // Illustrative storefront/cart data for the public walkthrough. Social graph
 // membership and mutual-friend counts still come from the backend API.
 const profiles = {
-  1: { name: "Srisha", hostel: "Block A", cartValue: 180, threshold: 199, activeCart: true, items: [{name:"Masala Maggi",qty:2,price:25},{name:"Bread",qty:1,price:40},{name:"Cold coffee",qty:1,price:90}] },
-  2: { name: "Ananya", hostel: "Block A", cartValue: 120, threshold: 199, activeCart: false, items: [{name:"Cup noodles",qty:2,price:30},{name:"Chocolate",qty:1,price:60}] },
-  3: { name: "Priya", hostel: "Block B", cartValue: 160, threshold: 199, activeCart: false, items: [{name:"Sandwich",qty:2,price:50},{name:"Juice",qty:2,price:30}] },
-  4: { name: "Meghana", hostel: "Block A", cartValue: 90, threshold: 199, activeCart: true, items: [{name:"Veg puff",qty:2,price:25},{name:"Tea",qty:2,price:20}] },
-  5: { name: "Divya", hostel: "Block B", cartValue: 140, threshold: 199, activeCart: true, items: [{name:"Fried rice",qty:1,price:90},{name:"Water",qty:1,price:20},{name:"Cookie",qty:1,price:30}] },
+  1: { name: "Akhil", hostel: "Block A", cartValue: 180, threshold: 199, activeCart: true, items: [{name:"Masala Maggi",qty:2,price:25},{name:"Bread",qty:1,price:40},{name:"Cold coffee",qty:1,price:90}] },
+  2: { name: "Arjun", hostel: "Block A", cartValue: 120, threshold: 199, activeCart: false, items: [{name:"Cup noodles",qty:2,price:30},{name:"Chocolate",qty:1,price:60}] },
+  3: { name: "Karthik", hostel: "Block B", cartValue: 160, threshold: 199, activeCart: false, items: [{name:"Sandwich",qty:2,price:50},{name:"Juice",qty:2,price:30}] },
+  4: { name: "Rohit", hostel: "Block A", cartValue: 90, threshold: 199, activeCart: true, items: [{name:"Veg puff",qty:2,price:25},{name:"Tea",qty:2,price:20}] },
+  5: { name: "Sai", hostel: "Block B", cartValue: 140, threshold: 199, activeCart: true, items: [{name:"Fried rice",qty:1,price:90},{name:"Water",qty:1,price:20},{name:"Cookie",qty:1,price:30}] },
+  6: { name: "Varun", hostel: "Block A", cartValue: 110, threshold: 199, activeCart: true, items: [{name:"Idli",qty:2,price:30},{name:"Filter coffee",qty:1,price:50}] },
 };
 
 function getProfile(id) {
@@ -37,7 +38,7 @@ export async function getUsers() {
   return data.users.map(getProfile);
 }
 
-export async function getRecommendations(userId) {
+export async function getFriends(userId) {\n  const data = await apiRequest(`/users/${userId}/friends`);\n  return data.friends.map(getProfile);\n}\n\nexport async function getRecommendations(userId) {
   const data = await apiRequest(`/recommendations/${userId}`);
   return data.recommendations
     .map((recommendation) => ({
