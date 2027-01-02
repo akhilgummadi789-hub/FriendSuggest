@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { getRecommendations } from "../services/api";
+import { getRecommendations, getFriends } from "../services/api";
 
 function Recommendations({ selectedUsers, setSelectedUsers, refreshKey }) {
-  const [users,setUsers]=useState([]); const [loading,setLoading]=useState(true); const [error,setError]=useState("");
-  useEffect(()=>{let active=true;setLoading(true);setError("");getRecommendations(1).then(data=>{if(active)setUsers(data)}).catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[refreshKey]);
+  const [users,setUsers]=useState([]); const [friends,setFriends]=useState([]); const [loading,setLoading]=useState(true); const [error,setError]=useState("");
+  useEffect(()=>{let active=true;setLoading(true);setError("");Promise.all([getRecommendations(1),getFriends(1)]).then(([recommendations,friendList])=>{if(active){setFriends(friendList);setUsers(recommendations.filter(user=>!friendList.some(friend=>friend.id===user.id)))}}).catch(err=>{if(active)setError(err.message)}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[refreshKey]);
   function toggle(user){setSelectedUsers(previous=>previous.some(item=>item.id===user.id)?previous.filter(item=>item.id!==user.id):[...previous,user])}
   if(loading)return <div className="page" aria-live="polite">Finding your campus connections…</div>;
   if(error)return <div className="page"><h1>People to order with</h1><p role="alert">{error}</p><button className="join-btn" onClick={()=>window.location.reload()}>Retry</button></div>;
   return <div className="page">
-    <div className="page-header"><div><h1>People to order with</h1><p>People with more mutual friends appear first. Choose active carts to build one shared basket.</p></div></div>
-    <div className="notice">Ranked by mutual-friend count from the recommendation graph. Cart values, hostel labels and sample items are illustrative demo data.</div>
+    <div className="page-header"><div><h1>People to order with</h1><p>Your friends appear above after a completed group order. Choose available people to build another shared basket.</p></div></div>
+    <section className="split-card" style={{marginBottom:20}}><h2>My friends ({friends.length})</h2>{friends.length===0?<p className="empty-message">Your completed group-order connections will appear here.</p>:friends.map(friend=><div className="member-card" key={friend.id}><div><h3>{friend.name}</h3><p>{friend.hostel} · Member #{friend.id}</p></div><span className={friend.activeCart?"status active-status":"status inactive-status"}>{friend.activeCart?"Open to another group order":"Not available right now"}</span></div>)}</section>\n    <div className="notice">Ranked by mutual-friend count from the recommendation graph. Cart values, hostel labels and sample items are illustrative demo data.</div>
     {users.length===0?<p className="empty-message">No second-degree recommendations are available for this account yet.</p>:<div className="recommendation-list">{users.map(user=>{
       const chosen=selectedUsers.some(item=>item.id===user.id);
       return <article className="recommendation-card" key={user.id}>
