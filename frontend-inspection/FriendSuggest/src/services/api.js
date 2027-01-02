@@ -38,7 +38,12 @@ export async function getUsers() {
   return data.users.map(getProfile);
 }
 
-export async function getFriends(userId) {\n  const data = await apiRequest(`/users/${userId}/friends`);\n  return data.friends.map(getProfile);\n}\n\nexport async function getRecommendations(userId) {
+export async function getFriends(userId) {
+  const data = await apiRequest(`/users/${userId}/friends`);
+  return data.friends.map(getProfile);
+}
+
+export async function getRecommendations(userId) {
   const data = await apiRequest(`/recommendations/${userId}`);
   return data.recommendations
     .map((recommendation) => ({
